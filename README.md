@@ -10,9 +10,9 @@ Design spec: docs/dragon32/design-spec.md
 
 - [x] Design spec (S0 curation next)
 - [ ] S0 curation (ROM + port tables + resource collection committed; keyboard matrix, cassette grammar, 6809 test corpus still open)
-- [ ] S1 MC6809E core
-- [ ] S2 bus + SAM + ROM boot
-- [ ] S3 video + keyboard
+- [x] S1 MC6809E core
+- [x] S2 bus + SAM + ROM boot
+- [x] S3 video + keyboard (headless text)
 - [ ] S4 cassette
 - [ ] S5 DAC / joysticks / printer / snapshots
 - [ ] S6 cartridges (+ optional Dragon 64)
