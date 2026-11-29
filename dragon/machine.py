@@ -159,10 +159,13 @@ class PIA:
 
 
 class DragonMachine:
-    def __init__(self, rom, ram_size=0x8000):
+    def __init__(self, rom, ram_size=0x8000, rom2=None):
         if len(rom) != 0x4000:
             raise ValueError("Dragon 32 ROM must be 16 KB")
         self.rom = bytes(rom)
+        self.rom2 = bytes(rom2) if rom2 is not None else None
+        if self.rom2 is not None and len(self.rom2) != 0x4000:
+            raise ValueError("Dragon 64 ROM 2 must be 16 KB")
         self.ram = bytearray(ram_size)
         self.cartridge = None  # set before CPU reset touches the bus [S6]
         self.cpu = CPU6809(bus=self)
@@ -172,7 +175,8 @@ class DragonMachine:
         self.keyboard = Keyboard()
         self.pia0.on_a_read = lambda: self.keyboard.rows_for_columns(self.pia0.b_data)
         # PIA1 PB write: VDG control on PB3-PB7 [C]; PB1 1-bit sound, PB2
-        # D64 ROM select [TBD S5/S6]
+        # D64 ROM select [C: ROM 2 wins when PB2 is driven low; PB2 is an
+        # input (pulled high) while DDRB bit 2 is clear, giving ROM 1]
         self.frames = 0
         self.cpu.reset()
         self._frame_end = self.cpu.cycles + FRAME_CYCLES
@@ -186,9 +190,13 @@ class DragonMachine:
             return self._pia_access(self.pia1, addr - PIA1_BASE, read=True)
         if SAM_BASE <= addr < SAM_BASE + 0x20:
             return 0x00  # SAM regs are write-only; reads unmapped [S]
+        if self.rom2 is not None and 0xFF04 <= addr < 0xFF08:
+            # D64 6551 ACIA, minimal model [S]: TX always ready, no RX
+            return {0xFF05: 0x10}.get(addr, 0x00)
         if addr < ROM_BASE:
             return self.ram[addr] if addr < len(self.ram) else 0x00
         # upper 32K
+        rom = self.selected_rom()
         # a mounted cartridge overrides everything in $C000-$FFDF in
         # BOTH map types [C: the boot probe at $B438 reads $C000 while
         # the SAM is still in map type 0, so real carts must win over
@@ -197,12 +205,39 @@ class DragonMachine:
             return self.cartridge.read(addr)
         if addr >= 0xFFE0:
             # vectors keep the ROM mirror in both map types [S]
-            return self.rom[(addr - ROM_BASE) & 0x3FFF]
+            return rom[(addr - ROM_BASE) & 0x3FFF]
         if self.sam.map_type == 0:
-            return self.rom[(addr - ROM_BASE) & 0x3FFF]
+            return rom[(addr - ROM_BASE) & 0x3FFF]
         if addr < 0xC000:
-            return self.rom[addr - ROM_BASE]
+            if self._sam_64k() and addr < len(self.ram):
+                return self.ram[addr]
+            return rom[addr - ROM_BASE]
+        # map 1, $C000-$FFDF: RAM on a 64K machine [C: BOOT64 downloader
+        # copies ROM 2 into RAM $C000-$FEFF via map 0/1 alternation]
+        if addr < len(self.ram):
+            return self.ram[addr]
         return 0x00  # unpopulated cartridge space [S] (no DOS)
+
+    def _sam_64k(self):
+        # 64K RAM option: SAM R1 set ("M1", $FFDD) [C: ECBO64 equates
+        # call it the 64K RAM option, and the 64K BASIC runs its 6809
+        # stack at $BF28 in map 1]. Only meaningful with 64K physical
+        # RAM; a 32K machine never covers $8000+ regardless.
+        return (len(self.ram) >= 0x10000
+                and (self.sam.ram_size & 2) != 0)
+
+    def selected_rom(self):
+        # PIA1 PB2 ROM select [C]: PB2 driven low (DDR bit 2 = output,
+        # data bit 2 = 0) selects ROM 2; otherwise PB2 is an input
+        # pulled high and ROM 1 serves the $8000-$BFFF mirror.
+        # (The CPU reset reads the bus before the PIAs exist [S6 lesson],
+        # hence the getattr guard.)
+        pia1 = getattr(self, "pia1", None)
+        if (self.rom2 is not None and pia1 is not None
+                and (pia1.b_ddr & 0x04)
+                and not (pia1.b_data & 0x04)):
+            return self.rom2
+        return self.rom
 
     def write(self, addr, value):
         addr &= 0xFFFF
@@ -216,16 +251,28 @@ class DragonMachine:
         if SAM_BASE <= addr < SAM_BASE + 0x20:
             self.sam.write(addr, value)
             return
+        if self.rom2 is not None and 0xFF04 <= addr < 0xFF08:
+            return  # D64 ACIA registers: writes swallowed [S]
         if addr < ROM_BASE:
             if addr < len(self.ram):
                 self.ram[addr] = value
             return
-        if addr >= 0xC000 and self.sam.map_type == 1:
-            # D32 alias law: ROM appears on the bus while RAM is
-            # write-selected; net effect copies ROM into RAM [C].
-            # RAM only covers $0000-$7FFF here, so the write is lost.
+        if self.sam.map_type == 1:
+            if addr < 0xC000:
+                if self._sam_64k() and addr < len(self.ram):
+                    self.ram[addr] = value  # 64K option: real RAM [C]
+                    return
+                # D32 alias law: ROM appears on the bus while RAM is
+                # write-selected; net effect copies the selected ROM byte
+                # into RAM [C]. Lost when RAM does not cover the address.
+                if addr < len(self.ram):
+                    self.ram[addr] = self.read(addr)
+                return
+            # $C000-$FFDF: RAM on a 64K machine [C]; lost otherwise
+            if addr < len(self.ram):
+                self.ram[addr] = value
             return
-        # writes into ROM ($8000-$BFFF): ignored [TBD exact alias law]
+        # map 0: writes into the upper 32K are ignored [S]
 
     def _pia_access(self, pia, offset, value=0, read=False):
         side = "a" if offset in (0, 1) else "b"

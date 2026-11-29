@@ -42,7 +42,7 @@ def save(machine):
     """Snapshot the machine state to a JSON-serialisable dict."""
     cpu = machine.cpu
     rom_digest = hashlib.sha256(machine.rom).hexdigest()
-    return {
+    st = {
         "version": SNAPSHOT_VERSION,
         "rom_sha256": rom_digest,
         "ram": base64.b64encode(bytes(machine.ram)).decode("ascii"),
@@ -70,6 +70,9 @@ def save(machine):
             "rom": base64.b64encode(machine.cartridge.rom).decode("ascii"),
         },
     }
+    if machine.rom2 is not None:
+        st["rom2_sha256"] = hashlib.sha256(machine.rom2).hexdigest()
+    return st
 
 
 def save_json(machine, path):
@@ -86,6 +89,14 @@ def load(machine, state):
     if state["rom_sha256"] != digest:
         raise ValueError("snapshot ROM digest mismatch: snapshot %s, "
                          "machine %s" % (state["rom_sha256"], digest))
+    if "rom2_sha256" in state:
+        if machine.rom2 is None:
+            raise ValueError("snapshot expects a second ROM (D64); "
+                             "machine has none")
+        digest2 = hashlib.sha256(machine.rom2).hexdigest()
+        if state["rom2_sha256"] != digest2:
+            raise ValueError("snapshot ROM 2 digest mismatch: snapshot %s, "
+                             "machine %s" % (state["rom2_sha256"], digest2))
     ram = base64.b64decode(state["ram"])
     if len(ram) != len(machine.ram):
         raise ValueError("snapshot RAM size %d != machine RAM size %d"

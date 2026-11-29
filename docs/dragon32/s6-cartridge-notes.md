@@ -1,10 +1,10 @@
 # S6 — Cartridge notes
 
 Stage goal (design spec): CART line, .rom mount, optional D64
-(RAM at $8000 bank law, ACIA).  Status: **cartridges complete**
-(dragon/cartridge.py, machine mount/CART API, snapshot support;
-tests in dragon/tests/test_cart.py).  **D64 extension deferred**
-[TBD, S7+: banking law unverified without a D64 ROM image].
+(RAM at $8000 bank law, ACIA).  Status: **complete, including the
+Dragon 64 extension** (dragon/cartridge.py, machine mount/CART API,
+snapshot support, D64 dual-ROM + 64K BASIC; tests in
+dragon/tests/test_cart.py and dragon/tests/test_d64.py).
 
 Confidence marks: [C] confirmed against real-ROM execution traces,
 [S] supposition, [TBD] open.
@@ -77,7 +77,8 @@ autostart handoff end-to-end [C].
 
 ## Open items
 
-- D64 extension: RAM at $8000 bank law, ACIA — deferred [TBD].
+- ~~D64 extension: RAM at $8000 bank law, ACIA — deferred [TBD]~~
+  Done: see "Dragon 64 implementation" below.
 - Open-bus read value for unpopulated cart space [TBD S7].
 - A real commercial cart image would be a better acceptance
   candidate than the synthetic one (resource: The Dragon Archive
@@ -140,3 +141,53 @@ ECBO64.SA (I/O equates incl. the 6551 ACIA).
 
 These laws supersede the [TBD] markers for the D64 extension; the
 emulation work itself is scheduled with S7.
+
+## Dragon 64 implementation (S6, 2026-11-29)
+
+Implemented in `DragonMachine(rom, ram_size=0x10000, rom2=...)`
+(dragon/machine.py) and accepted by real-ROM execution
+(dragon/tests/test_d64.py: 32K-mode boot, `EXEC` → 64K BASIC
+sign-on "(C) 1983 BY MICROSOFT", RAM at $C000 byte-identical to
+ROM 2).  All laws below [C from live traces of the real D64 ROMs]:
+
+- **ROM select:** `selected_rom()` returns ROM 2 iff PIA1 PB2 is
+  driven low (DDRB bit 2 output AND PB bit 2 clear); otherwise PB2
+  is an input pulled high and ROM 1 serves every $8000+ mirror
+  read in BOTH map types.  Guard: the CPU reset reads the bus
+  before the PIAs exist, so `selected_rom()` must tolerate a
+  missing `pia1` (the S6 cartridge lesson, again).
+- **`EXEC` acceptance law:** typing `EXEC` (no argument) in the
+  32K-mode BASIC runs ROM 1's BOOT64 → loader (in this retrobios
+  build the loader sits at RAM $0235, not the source's $1DA
+  CASBUF [C trace]), which does the PB2 dance, checks the "64"
+  flag at $BFF0, copies ROM 2 $8000-$FEFF into RAM $C000-$FEFF
+  via per-word map 0/1 alternation, and cold-enters RAM $C000.
+- **64K option law (the one that mattered):** with SAM R1 set
+  ($FFDD, "M1" — ram_size reg bit 1 in our SAM class, value 2 at
+  entry [C trace]) and 64K physical RAM, **map type 1 serves RAM
+  at $8000-$FFDF for reads AND writes**, not the 32K-mode ROM
+  window.  Proof: the 64K BASIC parks its 6809 hardware stack at
+  $BF28 (STKTOP = $BFF0 - STRSPC) inside the $8000-$BFFF window;
+  under the 32K alias law a JSR push there is destroyed and the
+  first RTS derails to $0000.  The 32K alias law (map-1 write at
+  $8000-$BFFF copies the selected ROM byte into RAM) only holds
+  when the 64K option is OFF.
+- **Map-1 $C000-$FFDF:** RAM read+write when `addr < len(ram)`
+  (the copy loop's write side); $FFE0-$FFFF keep the selected
+  ROM's vector mirror in both map types.
+- **ACIA (minimal model) [S]:** registers $FF04-$FF07 exist only
+  when `rom2` is present: reads return TXRDY ($FF05 = $10), all
+  else $00; writes are swallowed (not RAM).  The 32K-mode HDRINI
+  writes LDD #$0A98 to RSCMD during boot [C]; full 6551 serial
+  I/O is S7+.
+- **Snapshot:** `rom2_sha256` is an optional key; loading a
+  snapshot that carries it into a machine without ROM 2 raises
+  (version stays 1; the key is additive).
+
+Probe lessons this session: the DDR dance through $FF22/$FF23 is
+ctrl-bit-2 select (0x00 = DDR next, 0x04 = data next) — the
+white-box test initially had it backwards; and the crash trail
+"PC executes bytes that look like a token table" was a red
+herring — the mis-mirrored offset made ROM data look like the
+executed stream; always recompute mirror offsets before reading
+ROM files against live traces.

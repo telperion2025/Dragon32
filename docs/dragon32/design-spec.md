@@ -55,7 +55,7 @@ Framebuffer-first: 6847 mode decode from the SAM-screen window into a host raste
 - **S3 — VDG video + PIA keyboard**: framebuffer render, all 9 modes + Dragon semigraphics-6 restriction, host keymap onto the matrix; first screenshots. **Done**: graphics modes G1C-G6R + internal alpha decoded (dragon/vdg.py, docs/dragon32/s3-vdg-notes.md); ALPHA_EXT/SG8/SG12/DMA rendering deferred to S7 [TBD].
 - **S4 — Cassette**: FSK codec, CAS/WAV containers, ROM-driven CSAVE→CLOAD round-trip through the ROM's own routines (acceptance, Ace/Stage-4 style).
 - **S5 — Peripherals**: 6-bit DAC sound, joystick comparators, Centronics printer port (file capture), state snapshots (versioned, ROM as SHA-256 digest, the QL/Ace snapshot pattern). **Done**: DAC capture + WAV synth, four-pot joystick via the traced mux/SAR law, printer byte capture (PRINT#-2 strobe law), versioned snapshots with ROM digest (docs/dragon32/s5-peripherals-notes.md); PB1 1-bit mixing [TBD S7].
-- **S6 — Cartridge + Dragon 64 extension**: CART line, .rom mount, optional D64 (RAM at $8000 bank law [TBD], ACIA). **Done**: cartridge mount + DK autostart law ($B432 probe, jump to $C002), cart overrides the ROM mirror in $C000-$FFDF in both map types, CART → PIA1 CB1 → FIRQ rewiring, snapshot support (docs/dragon32/s6-cartridge-notes.md); D64/ACIA deferred [TBD].
+- **S6 — Cartridge + Dragon 64 extension**: CART line, .rom mount, optional D64 (RAM at $8000 bank law [TBD], ACIA). **Done**: cartridge mount + DK autostart law ($B432 probe, jump to $C002), cart overrides the ROM mirror in $C000-$FFDF in both map types, CART → PIA1 CB1 → FIRQ rewiring, snapshot support (docs/dragon32/s6-cartridge-notes.md); **D64 done**: dual-ROM machine (rom2 param), PIA1 PB2 ROM-select law, `EXEC` → BOOT64 → 64K BASIC accepted on the real ROMs (ROM 2 copied to RAM $C000-$FEFF, 1983 Microsoft sign-on), the 64K-option map-1 law (SAM R1 set → $8000-$FFDF is real RAM in map 1; the 32K alias law only holds with the option off), minimal 6551 ACIA at $FF04-$FF07, snapshot rom2 digest (dragon/tests/test_d64.py). Full ACIA serial I/O [TBD S7].
 - **S7 — Conformance and polish**: XRoar trace comparison, golden boot logs, Tkinter frontend (`python3 -m ui.tk_frontend`), Monitor window, full regression suites.
 
 ## 8. Acceptance targets
@@ -85,4 +85,4 @@ Framebuffer-first: 6847 mode decode from the SAM-screen window into a host raste
 7. ROM md5 set for D32 v1.0 — S0.
 8. Golden-core / 6809 test corpus choice — S0/S1.
 9. NTSC frame T-count exact (262×228) and VSYNC/FS/HS line law — S3.
-10. Dragon 64 ROM bank-switch law — S6 (if D64 is attempted).
+10. Dragon 64 ROM bank-switch law — S6. **Done**: PB2 select + 64K-option map-1 law (see s6-cartridge-notes.md).
