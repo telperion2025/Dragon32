@@ -18,6 +18,8 @@ import threading
 from dragonlib.core.basic import log_program_dump
 from MC6809.components.cpu6809 import CPU
 
+from dragon32.core.cassette_cpu import CassetteCPU
+from dragon32.Dragon32.cassette import CassetteDevice
 from dragon32.components.memory import Memory
 from dragon32.utils.simple_debugger import print_exc_plus
 
@@ -38,8 +40,10 @@ class Machine:
         self.user_input_queue = user_input_queue
 
         memory = Memory(self.cfg)
-        self.cpu = CPU(memory, self.cfg)
+        self.cpu = CassetteCPU(memory, self.cfg)
         memory.cpu = self.cpu  # FIXME
+        self.cassette = CassetteDevice(self)
+        self.cpu.cassette = self.cassette
 
         try:
             self.periphery = self.periphery_class(
