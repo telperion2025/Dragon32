@@ -283,6 +283,11 @@ class PIA:
             result = self.cfg.pia_keymatrix_result(
                 self.current_input_char, pia0b)
 
+        # Joystick comparator on PA7 (default high)
+        machine = getattr(self.cpu, "machine", None)
+        if machine is not None and hasattr(machine, "joystick"):
+            result = (result & 0x7F) | 0x80
+
 #         if not is_bit_set(pia0b, bit=7):
 # bit 7 | PA7 | joystick comparison input
 #             result = clear_bit(result, bit=7)
