@@ -140,19 +140,49 @@ Dragon (RX-full + DTR handshake = the ZINHST law [C]); overrun
 latches until the data register is read [S].  Snapshots carry an
 additive `acia` key next to `rom2_sha256` (version stays 1).
 
+## PB1 1-bit audio + the CB2 DAC gate (S7)
+
+`SoundOut` now mixes the second sound source into the WAV.  The
+laws, from the same hardware page as port-tables [C] plus a live
+ROM trace [C]:
+
+- **CB2 gates the DAC path** [C: "CB2 enables the analogue audio
+  output from side Y of the analogue multiplexer"].  The ROM's
+  own SOUND routine drives PIA1 B ctrl $3F (CRB b3=1 set/reset
+  mode, b4=1 → CB2 high) for exactly the tone's duration, then
+  restores $37 — observed as the only two B-ctrl writes around
+  the DAC pattern.  Boot leaves b_ctrl=$37: the DAC is muted
+  until a program raises CB2.  Old behaviour (ungated DAC) would
+  have made silence impossible; the gate is why the old synth
+  could happily invent tones the hardware never outputs.
+- **PB1 is an independent 1-bit source** [C: "PB1 as an output
+  provides a single-bit sound source independent of the analogue
+  multiplexer"]: it sums onto the sound node regardless of CB2.
+  Contribution level [S]: a full-scale step (1-bit DAC: low = 0,
+  high = 63, clamped after summing with the gated DAC).
+
+`to_wav` synthesizes per-sample
+`level = min(63, (dac if CB2 high else 0) + 63*PB1)`, hold-value
+steps, then the existing fixed-midpoint AC coupling.  SoundOut
+records B ctrl writes (wrapping `pia1.write_ctrl`) and latches
+the initial DAC/PB1/CB2 levels at attach.  Tests: gate law
+(muted vs. enabled DAC square), PB1-only square with the DAC
+gated off, and the ROM SOUND acceptance (the ROM raises CB2
+itself, so it survives the gate unchanged) — dragon/tests/
+test_s5.py.
+
 ## Results
 
 - Golden boot stream captured [C]: 100,000 PCs from reset
   ($B3B4 → 32K-mode init … keyscan loop), ~20 k instr/frame-boot
   region; replay-identical.
-- Suites: 73 dragon tests + 90 m6809 tests green with the ACIA
-  and frontend layers in place.
+- Suites: 75 dragon tests + 90 m6809 tests green with the ACIA,
+  frontend and PB1-mix layers in place.
 
 ## Remaining S7 items [TBD]
 
 - Live XRoar run on Andrew's Mac to establish the current match
   length (sandbox cannot run XRoar), plus the first live run of
   the rewritten Tk frontend (needs a display; sandbox has none).
-- PB1 1-bit audio mixing into the SoundOut WAV path.
 - ALPHA_EXT / SG8 / SG12 / DMA VDG rendering (S3 deferrals).
 - SAM video-contention penalty (flat factor first).

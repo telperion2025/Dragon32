@@ -21,7 +21,8 @@ Probed with write-tracers on PIA1 A ($FF20) while the real ROM ran
   lowest tone; the pattern is a 4-step approximation of a square
   wave, not the cassette sine table).
 - PIA1 PB1 is the second, 1-bit sound source; PB writes are
-  recorded by SoundOut but not mixed into the WAV yet [TBD S7].
+  recorded by SoundOut — **mixed into the WAV since S7** (see
+  docs/dragon32/s7-conformance-notes.md).
 - The analogue mix (MC14529 mux + PB1 1-bit node, AC-coupled) is
   [TBD S7]; the WAV synth subtracts the DC midpoint instead.
 

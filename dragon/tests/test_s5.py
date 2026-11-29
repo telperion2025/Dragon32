@@ -114,6 +114,9 @@ class TestSoundUnit(unittest.TestCase):
         so = SoundOut()
         so.attach(m)
         m.pia1.a_ctrl = 0x04                  # data mode
+        # S7 CB2 gate law [C]: the DAC reaches the audio output only
+        # while CB2 is driven high (ctrl b3=1 set/reset, b4=1)
+        m.pia1.write_ctrl("b", 0x1C)
         # a 2-step square: 4 x period at ~1296 cycles (SOUND 1,1 law [C])
         for v in (126, 252, 126, 0) * 4:
             m.pia1.write_data("a", v)
@@ -127,9 +130,65 @@ class TestSoundUnit(unittest.TestCase):
                 self.assertEqual(w.getsampwidth(), 2)
                 self.assertEqual(w.getframerate(), 22050)
                 frames = w.getnframes()
+                raw = w.readframes(frames)
             # ~4*4*1296 cycles at 0.89 MHz = ~23ms
             self.assertAlmostEqual(frames / 22050, 0.023, delta=0.004)
             self.assertGreater(n, 0)
+            # gated DAC: audible square content [C gate law]
+            peak = 0
+            for i in range(0, len(raw), 2):
+                v = int.from_bytes(raw[i:i+2], "little", signed=True)
+                peak = max(peak, abs(v))
+            self.assertGreater(peak, 20000)
+
+    def test_cb2_gate_mutes_dac(self):
+        m = make_machine()
+        so = SoundOut()
+        so.attach(m)
+        m.pia1.a_ctrl = 0x04
+        # CB2 low (b3=1 set/reset, b4=0): the DAC pattern must NOT
+        # reach the output [C gate law]
+        m.pia1.write_ctrl("b", 0x08)
+        for v in (126, 252, 126, 0) * 4:
+            m.pia1.write_data("a", v)
+            m.cpu.cycles += 1296
+        so.detach()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.wav")
+            so.to_wav(path, sample_rate=22050)
+            with wave.open(path) as w:
+                raw = w.readframes(w.getnframes())
+            samples = [int.from_bytes(raw[i:i+2], "little", signed=True)
+                       for i in range(0, len(raw), 2)]
+            # flat line: no variation (the DAC square is gated out) [C]
+            self.assertLess(max(samples) - min(samples), 2000)
+
+    def test_pb1_one_bit_mix(self):
+        m = make_machine()
+        so = SoundOut()
+        so.attach(m)
+        m.pia1.a_ctrl = 0x04
+        m.pia1.b_ctrl = 0x04                  # B data mode
+        # PB1 toggling with the DAC GATED OFF: the 1-bit source is
+        # independent of the mux [C 6809.org.uk]
+        for _ in range(8):
+            m.pia1.write_data("b", 0x02)
+            m.cpu.cycles += 2000
+            m.pia1.write_data("b", 0x00)
+            m.cpu.cycles += 2000
+        so.detach()
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.wav")
+            so.to_wav(path, sample_rate=22050)
+            with wave.open(path) as w:
+                raw = w.readframes(w.getnframes())
+            samples = [int.from_bytes(raw[i:i+2], "little", signed=True)
+                       for i in range(0, len(raw), 2)]
+            # a square wave: significant swing in BOTH directions
+            # around the DC-removed midpoint [S level law]
+            self.assertGreater(max(samples), 10000)
+            self.assertLess(min(samples), -10000)
+            self.assertGreater(max(samples) - min(samples), 20000)
 
 
 class TestRomPeripherals(unittest.TestCase):
