@@ -56,10 +56,47 @@ Decode lessons recorded:
 - ASLB was suspected from a bad isolation harness (print-before-step
   ordering); re-run clean, it was correct.
 
+## S4 round trip ACHIEVED (2026-11-29, second session)
+
+**CSAVE -> DAC capture -> cassette input -> CLOAD -> LIST shows
+"10 PRINT 9"**, all through the ROM's own routines.  dragon/cassette.py
+(TapeOut / decode / parse_blocks / TapeIn), tests in
+dragon/tests/test_cassette.py, demo in tools/cload_roundtrip.py.
+
+### Complete tape law [C, empirical, byte-verified]
+
+- **Write**: stepped sine to the 6-bit DAC on PIA1 A ($FF20).  Each bit
+  = ONE 36-sample sine cycle from $BE44-$BE67: bit 0 = 36 single-step
+  walks (~19T/write, ~684T), bit 1 = 18 double-step walks ,Y++
+  (~23T/write, ~414T).  Bits LSB-FIRST (mask walks 1,2,4...$80).
+- **Container**: leader $55 x128 (+1 observed), sync $3C, then
+  LSB-first bytes: type, length, payload..., checksum (wrapping sum of
+  type+length+payload).  Filename block type $00 (15-byte header,
+  name space-padded, buffer $01DA); data block type $01; after the
+  last data block: 2-byte $55 mini-leader + $3C + EOF block $FF/$00/
+  checksum $FF.  Each block gets its own leader+sync.
+  Verified: "T" filename block and the tokenized program block
+  (image at $1E01, `10 PRINT 9` = 1E 09 00 0A 87 20 39 00 00 00)
+  decode checksum-exact and byte-identical to RAM.
+- **Read** ($BDA5 via $BD91/$BD8A): polls $FF20, RORB moves bit 0
+  (cassette input level) into carry; a loop {INC $82; LDB $FF20; RORB}
+  counts passes = half-cycle width into $82; the bit is the CMPB $92
+  carry law (narrow half-cycle = 1).  Bytes assemble LSB-first
+  (RORA, DEC $83 loop at $BDB1).  $84 = phase flag (which half-cycle
+  comes first); $93/$94 = synchroniser width thresholds.  Motor =
+  CA2, bit 3 of $FF21 ($BDCF ORA #$08 on, $BDDD ANDA #$F7 off).
+  The reader measures durations, so playback phase offset is
+  harmless; our flat-timing width counts (~13 passes for a 0-half,
+  ~8 for a 1-half) land correctly against the $92/$93/$94 thresholds
+  [flat-timing caveat: real iron has video cycle-stealing, TBD].
+- TapeIn anchors playback at the ROM's own motor-on ($FF21 bit 3)
+  and thresholds the DAC stream at 128 for the input level.
+
 ## Next rung (S4 exit)
 
-1. ~~Fix the $BE12 loop~~ DONE (BIT flags-only fix, above).
-2. Decode the bit law precisely, then: CSAVE -> capture -> CLOAD -> LIST
-   round trip through the ROM's own routines (mount Sorcerer .cas after).
+1. ~~Fix the $BE12 loop~~ DONE (BIT flags-only fix).
+2. ~~CSAVE -> capture -> CLOAD -> LIST round trip~~ DONE (above).
+3. Mount Sorcerer .cas (resources/Cassette_games/) through the real
+   read path (convert .cas chunked-CAS blocks -> DAC level timeline).
 3. Wire cassette IN: PIA1 A read returns bit0 = tape input level
    (threshold the recorded DAC stream at 128).
