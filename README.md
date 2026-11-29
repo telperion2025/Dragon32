@@ -16,7 +16,7 @@ Design spec: docs/dragon32/design-spec.md
 - [x] S4 cassette (CSAVE/CLOAD/LIST round-trip via hybrid handling; .cas/.wav)
 - [~] S5 DAC / joysticks / printer / snapshots (snapshots implemented)
 - [~] S6 cartridges (mounting implemented; D64 optional not done)
-- [~] S7 conformance (headless tests + Tkinter frontend; XRoar installed for traces)
+- [~] S7 conformance (headless tests + Tkinter frontend + trace tool; XRoar installed)
 
 ## ROM policy
 
