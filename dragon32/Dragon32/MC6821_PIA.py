@@ -178,8 +178,10 @@ class PIA:
 
     def write_PIA1_A_data(self, cpu_cycles, op_address, address, value):
         """ write to 0xff20 -> PIA 1 A side Data reg. """
-        log.error(
-            "TODO: write $%02x to 0xff20 -> PIA 1 A side Data reg.", value)
+        machine = getattr(self.cpu, "machine", None)
+        if machine is not None and hasattr(machine, "dac"):
+            machine.dac.write((value >> 2) & 0x3F)
+        log.debug("write $%02x to 0xff20 -> PIA 1 A side Data reg.", value)
 
     def write_PIA1_A_control(self, cpu_cycles, op_address, address, value):
         """ write to 0xff21 -> PIA 1 A side Control reg. """

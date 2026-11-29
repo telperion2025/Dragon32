@@ -45,6 +45,10 @@ class Machine:
         self.cassette = CassetteDevice(self)
         self.cpu.cassette = self.cassette
         self.cpu.machine = self
+        from dragon32.dac import DAC
+        from dragon32.joystick import Joystick
+        self.dac = DAC()
+        self.joystick = Joystick()
 
         self._csave_pending = False
         self._cload_pending = False

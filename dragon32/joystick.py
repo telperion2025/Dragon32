@@ -8,4 +8,3 @@ class Joystick:
 
     def read_axis(self, axis):
         return 0
-PY
