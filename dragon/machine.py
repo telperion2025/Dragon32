@@ -164,6 +164,7 @@ class DragonMachine:
             raise ValueError("Dragon 32 ROM must be 16 KB")
         self.rom = bytes(rom)
         self.ram = bytearray(ram_size)
+        self.cartridge = None  # set before CPU reset touches the bus [S6]
         self.cpu = CPU6809(bus=self)
         self.sam = SAM()
         self.pia0 = PIA("PIA0")
@@ -188,6 +189,12 @@ class DragonMachine:
         if addr < ROM_BASE:
             return self.ram[addr] if addr < len(self.ram) else 0x00
         # upper 32K
+        # a mounted cartridge overrides everything in $C000-$FFDF in
+        # BOTH map types [C: the boot probe at $B438 reads $C000 while
+        # the SAM is still in map type 0, so real carts must win over
+        # the ROM mirror by address decode]
+        if self.cartridge is not None and 0xC000 <= addr < 0xFFE0:
+            return self.cartridge.read(addr)
         if addr >= 0xFFE0:
             # vectors keep the ROM mirror in both map types [S]
             return self.rom[(addr - ROM_BASE) & 0x3FFF]
@@ -195,7 +202,7 @@ class DragonMachine:
             return self.rom[(addr - ROM_BASE) & 0x3FFF]
         if addr < 0xC000:
             return self.rom[addr - ROM_BASE]
-        return 0x00  # unmapped cartridge space [S] (no DOS: DragonPy same law)
+        return 0x00  # unpopulated cartridge space [S] (no DOS)
 
     def write(self, addr, value):
         addr &= 0xFFFF
@@ -235,7 +242,34 @@ class DragonMachine:
         return None
 
     def _update_irq(self):
-        self.cpu.irq_line = self.pia0.irq_active() or self.pia1.irq_active()
+        # PIA0 IRQ lines feed the 6809 IRQ; PIA1 lines (CART via CB1,
+        # cassette via CA1) feed FIRQ [C port-tables.md]
+        self.cpu.irq_line = self.pia0.irq_active()
+        self.cpu.firq_line = self.pia1.irq_active()
+
+    # ---------------------------------------------- cartridge (S6) [C]
+    def mount_cart(self, cartridge):
+        """Mount a dragon.cartridge.Cartridge into $C000-$FEFF."""
+        from dragon.cartridge import Cartridge
+        if not isinstance(cartridge, Cartridge):
+            cartridge = Cartridge(cartridge)
+        self.cartridge = cartridge
+        return cartridge
+
+    def unmount_cart(self):
+        self.cartridge = None
+
+    def cart_assert(self):
+        """CART line pulled low (active): falling edge on PIA1 CB1.
+        After boot the ROM configures CB1 for RISING edges (b_ctrl
+        bit 1 set [C]), so the flag latches on cart_release(); if a
+        program reprograms the polarity the matching edge wins."""
+        self.pia1.c1_edge("b", rising=False)
+        self._update_irq()
+
+    def cart_release(self):
+        self.pia1.c1_edge("b", rising=True)
+        self._update_irq()
 
     # -------------------------------------------------------- frame scheduler
     def step(self):

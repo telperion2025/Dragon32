@@ -65,6 +65,10 @@ def save(machine):
         "keyboard_held": sorted(machine.keyboard.held),
         "frames": machine.frames,
         "frame_end": machine._frame_end,
+        "cartridge": None if machine.cartridge is None else {
+            "base": machine.cartridge.base,
+            "rom": base64.b64encode(machine.cartridge.rom).decode("ascii"),
+        },
     }
 
 
@@ -118,6 +122,13 @@ def load(machine, state):
     machine.keyboard.held = set(tuple(p) for p in state["keyboard_held"])
     machine.frames = state["frames"]
     machine._frame_end = state["frame_end"]
+    cart = state.get("cartridge")
+    if cart is None:
+        machine.cartridge = None
+    else:
+        from dragon.cartridge import Cartridge
+        machine.cartridge = Cartridge(
+            base64.b64decode(cart["rom"]), base=cart["base"])
     machine._update_irq()
 
 

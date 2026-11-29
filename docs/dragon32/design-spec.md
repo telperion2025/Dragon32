@@ -55,7 +55,7 @@ Framebuffer-first: 6847 mode decode from the SAM-screen window into a host raste
 - **S3 — VDG video + PIA keyboard**: framebuffer render, all 9 modes + Dragon semigraphics-6 restriction, host keymap onto the matrix; first screenshots. **Done**: graphics modes G1C-G6R + internal alpha decoded (dragon/vdg.py, docs/dragon32/s3-vdg-notes.md); ALPHA_EXT/SG8/SG12/DMA rendering deferred to S7 [TBD].
 - **S4 — Cassette**: FSK codec, CAS/WAV containers, ROM-driven CSAVE→CLOAD round-trip through the ROM's own routines (acceptance, Ace/Stage-4 style).
 - **S5 — Peripherals**: 6-bit DAC sound, joystick comparators, Centronics printer port (file capture), state snapshots (versioned, ROM as SHA-256 digest, the QL/Ace snapshot pattern). **Done**: DAC capture + WAV synth, four-pot joystick via the traced mux/SAR law, printer byte capture (PRINT#-2 strobe law), versioned snapshots with ROM digest (docs/dragon32/s5-peripherals-notes.md); PB1 1-bit mixing [TBD S7].
-- **S6 — Cartridge + Dragon 64 extension**: CART line, .rom mount, optional D64 (RAM at $8000 bank law [TBD], ACIA).
+- **S6 — Cartridge + Dragon 64 extension**: CART line, .rom mount, optional D64 (RAM at $8000 bank law [TBD], ACIA). **Done**: cartridge mount + DK autostart law ($B432 probe, jump to $C002), cart overrides the ROM mirror in $C000-$FFDF in both map types, CART → PIA1 CB1 → FIRQ rewiring, snapshot support (docs/dragon32/s6-cartridge-notes.md); D64/ACIA deferred [TBD].
 - **S7 — Conformance and polish**: XRoar trace comparison, golden boot logs, Tkinter frontend (`python3 -m ui.tk_frontend`), Monitor window, full regression suites.
 
 ## 8. Acceptance targets
