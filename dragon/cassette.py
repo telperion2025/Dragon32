@@ -24,16 +24,32 @@ Block container law [C]:
 
 # PIA1 A ($FF20) write-event capture -------------------------------
 
+from array import array
+
 
 class TapeOut:
-    """Sinks (cycle, value) writes to the cassette DAC (PIA1 A)."""
+    """Sinks (cycle, value) writes to the cassette DAC (PIA1 A).
+
+    Events are stored in parallel compact arrays (int64 times,
+    byte values) so whole-game tapes (~7M events for the Sorcerer
+    .cas) fit in memory; `.events` zips them into (t, v) pairs.
+    """
 
     def __init__(self):
-        self.events = []          # (cpu_cycle, dac_value)
+        self.times = array("q")     # cpu_cycle per DAC write
+        self.values = bytearray()   # dac_value per write
+
+    @property
+    def events(self):
+        return zip(self.times, self.values)
 
     def attach(self, machine):
-        machine.pia1.on_b_a_write = lambda v: self.events.append(
-            (machine.cpu.cycles, v))
+        times, values = self.times, self.values
+
+        def on_write(v):
+            times.append(machine.cpu.cycles)
+            values.append(v)
+        machine.pia1.on_b_a_write = on_write
 
     def detach(self):
         pass
@@ -138,19 +154,23 @@ def _byte_bits(value):
     return [(value >> j) & 1 for j in range(8)]  # LSB first
 
 
-def bits_to_level_events(bits, t0=0, t_short=18 * 23, t_long=36 * 19):
-    """Bits -> (duration_T, level) timeline, one sine cycle per bit:
-    bit 0 = t_long, bit 1 = t_short, alternating polarity [S].
-    (Playback timing approximated to the ROM's own cadence; the CLOAD
-    reader only measures half-cycle durations.)"""
+def bits_to_level_events(bits, t0=0):
+    """Bits -> (duration_T, level) timeline, TWO half-cycles per bit
+    (the reader at $BD91 consumes the high half then measures the low
+    half [C]).  Half durations measured from the ROM's own CSAVE
+    output [C]: each bit = low half then high half,
+      bit 0: 342T low, 363T high   (36 single-step walks)
+      bit 1: 171T low, 192T high   (18 double-step walks)
+    Polarity alternates continuously."""
+    halves = {0: (342, 363), 1: (171, 192)}
     events = []
     level = 0
     t = t0
     for bit in bits:
-        dur = t_long if bit == 0 else t_short
-        events.append((dur, level))
-        level ^= 1
-        t += dur
+        for dur in halves[bit]:
+            events.append((dur, level))
+            level ^= 1
+            t += dur
     return events
 
 
@@ -167,6 +187,18 @@ def blocks_to_bits(blocks):
     return bits
 
 
+def blocks_to_events(blocks, t0=0):
+    """Verified blocks -> (cycle, value) DAC-style events playable by
+    TapeIn (level events expanded to absolute cycle stamps)."""
+    bits = blocks_to_bits(blocks)
+    out = []
+    t = t0
+    for dur, level in bits_to_level_events(bits, t0=0):
+        out.append((t, 0xFF if level else 0x00))
+        t += dur
+    return out
+
+
 # playback: cassette IN ---------------------------------------------
 #
 # Read law [C, from the ROM]: the reader ($BDA5 via $BD91/$BD8A) polls
@@ -176,6 +208,8 @@ def blocks_to_bits(blocks):
 # $BDB3).  The motor is CA2 (bit 3 of $FF21, $BDCF ORA #$08).
 
 import bisect
+
+from dragon.machine import DragonMachine
 
 
 class TapeIn:
@@ -190,15 +224,27 @@ class TapeIn:
     THRESHOLD = 0x80
 
     def __init__(self, events):
-        # drop everything before the largest inter-event gap (setup
-        # noise, e.g. a stray boot-time write long before the save)
-        if len(events) > 1:
-            gaps = [events[i + 1][0] - events[i][0]
-                    for i in range(len(events) - 1)]
-            cut = gaps.index(max(gaps)) + 1
-            events = events[cut:]
-        self.times = [t for t, _v in events]
-        self.levels = [1 if v >= self.THRESHOLD else 0 for _t, v in events]
+        # NOTE: no gap-cutting here.  An earlier "cut at the largest
+        # inter-event gap" heuristic silently deleted half the tape:
+        # the pause between CSAVE's filename block and its data block
+        # is larger than any setup noise, so the cut removed the
+        # filename block and every load failed with ?IO ERROR.  Extra
+        # leading events (e.g. a stray boot-time DAC write) are just
+        # level-0 silence, which the reader skips harmlessly [C].
+        # `events` is either an iterable of (t, v) pairs (TapeOut
+        # .events, tests) or a compact (times, values) pair as returned
+        # by blocks_to_events_via_rom.
+        if isinstance(events, tuple) and len(events) == 2 and \
+                not isinstance(events[0], int):
+            times, values = events
+            self.times = array("q", times)
+            self.levels = bytes(1 if v >= self.THRESHOLD else 0
+                                for v in values)
+        else:
+            events = list(events)      # TapeOut.events is a one-shot zip
+            self.times = array("q", (t for t, _v in events))
+            self.levels = bytes(1 if v >= self.THRESHOLD else 0
+                                for _t, v in events)
         self.origin = None          # cycle of motor-on
         self.machine = None
         self._orig_write_ctrl = None
@@ -229,3 +275,78 @@ class TapeIn:
             # before the first sample: the tape's initial level
             return self.levels[0] if self.times[0] >= 0 else 0
         return self.levels[i]
+
+
+# ROM-driven synthesis ----------------------------------------------
+#
+# Hand-rolled level timelines failed against the ROM's reader because
+# the writer's waveform has per-byte boundary stretches (389T/403T
+# segments at every 16-segment boundary) and motor spin-up phase that
+# the reader's synchroniser is tuned to.  So arbitrary blocks are
+# encoded by DRIVING THE ROM'S OWN WRITER: JSR-equivalent into the
+# leader vector ($801B) and the block body ($B999: checksum -> sync ->
+# type -> len -> payload -> checksum -> trailing $55), capturing the
+# DAC stream, anchored at the motor-on write ($FF21 bit 3) [C].
+
+_WRITER_BUF = 0x6000
+_SENTINEL = 0x7000
+
+
+def blocks_to_events_via_rom(blocks, rom, machine=None):
+    """Verified (type, payload) blocks -> (times, values) DAC event
+    arrays (compact: whole-game tapes fit in memory), produced by the
+    ROM's own tape writer on a live machine."""
+    m = machine or DragonMachine(rom)
+    if machine is None:
+        m.run_frames(120)
+    # track motor-on writes; capture DAC writes
+    motor_on = [None]
+    orig_write = m.write
+
+    def write(addr, value):
+        if addr == 0xFF21 and (value & 0x08):
+            if motor_on[0] is None:
+                motor_on[0] = m.cpu.cycles
+        return orig_write(addr, value)
+
+    m.write = write
+    tape = TapeOut()
+    tape.attach(m)
+
+    def call(target):
+        # JSR-equivalent: push a sentinel return address, run to it
+        sp = (m.cpu.s - 2) & 0xFFFF
+        m.ram[sp] = (_SENTINEL >> 8) & 0xFF
+        m.ram[(sp + 1) & 0xFFFF] = _SENTINEL & 0xFF
+        m.cpu.s = sp
+        m.cpu.pc = target
+        while m.cpu.pc != _SENTINEL:
+            m.step()
+
+    for typ, payload in blocks:
+        payload = bytes(payload)
+        m.ram[_WRITER_BUF:_WRITER_BUF + len(payload)] = payload
+        m.ram[0x7C] = typ
+        m.ram[0x7D] = len(payload)
+        # DBADR is stored big-endian ($7E = high, $7F = low): the ROM
+        # reads it with LDX $7E (6809 big-endian word) [C, verified
+        # against real CSAVE state $7E/$7F = 01 DA = DBADR $01DA]
+        m.ram[0x7E] = (_WRITER_BUF >> 8) & 0xFF
+        m.ram[0x7F] = _WRITER_BUF & 0xFF
+        # A leader before EVERY block, including EOF: the ROM's CLOADM
+        # re-enters read-init ($BDE7: motor-on + spin-up delay) before
+        # each block, so the reader needs a fresh leader to resync on
+        # every block boundary [C].  (Real .cas->tape conversions also
+        # write leaders between blocks.)
+        call(0x801B)      # leader 128x$55 (+ motor-on + spin-up delay)
+        call(0xB999)      # block body
+    m.write = orig_write
+    tape.detach()
+    if motor_on[0] is None:
+        raise ValueError("ROM writer never turned the motor on")
+    t0 = motor_on[0]
+    times = array("q", (t - t0 for t in tape.times if t >= t0))
+    # values trimmed to match: find first index at/after t0
+    i0 = bisect.bisect_left(tape.times, t0)
+    values = bytes(tape.values[i0:i0 + len(times)])
+    return times, values

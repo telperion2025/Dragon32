@@ -100,3 +100,64 @@ dragon/tests/test_cassette.py, demo in tools/cload_roundtrip.py.
    read path (convert .cas chunked-CAS blocks -> DAC level timeline).
 3. Wire cassette IN: PIA1 A read returns bit0 = tape input level
    (threshold the recorded DAC stream at 128).
+
+## Session update: .cas mount through ROM synthesis [C]
+
+### The TapeIn gap-cut bug
+TapeIn originally cut the event list at the largest inter-event gap,
+assuming it separated setup noise from the tape.  In reality the
+pause between CSAVE's filename block and its data block is larger
+than any setup noise, so the cut silently deleted the filename
+block and every load failed with `?IO ERROR`.  The cut is gone:
+extra leading events are just level-0 silence, which the reader
+skips harmlessly.  (This bug masked the true cause of every
+"synthesized waveform" failure: the raw capture only passed because
+its 14.7M-cycle boot gap outranked the mid-tape gap.)
+
+### ROM-driven synthesis (blocks_to_events_via_rom)
+Hand-rolled level timelines fail because the writer's waveform has
+per-byte boundary stretches and motor spin-up phase the reader's
+synchroniser is tuned to.  Instead, arbitrary `(type, payload)`
+blocks are encoded by DRIVING THE ROM'S OWN WRITER on a live
+machine: poke payload at $6000, $7C=type/$7D=len, $7E/$7F=DBADR
+(BIG-ENDIAN: $7E=high, verified against real CSAVE state 01 DA),
+sentinel-JSR the leader vector ($801B) then the block body ($B999),
+capture the DAC stream anchored at motor-on.  Returns compact
+parallel arrays (int64 times + byte values) so whole-game tapes fit:
+the 123-chunk Sorcerer tape is 7.3M events / 62 MB.
+
+- **A leader before EVERY block, including EOF.** The ROM's CLOADM
+  re-enters read-init ($BDE7: motor-on + spin-up delay) before each
+  block, so the reader needs a fresh leader to resync at every block
+  boundary.  A CSAVE-captured tape gets away with a 2-byte mini-leader
+  before EOF only because CLOAD's loop does not re-init between blocks.
+- Verified byte-identical: decode(synthesis) == input blocks, and the
+  synthesized CSAVE "T" tape CLOADs through the ROM reader.
+
+### CLOADM flow law [C, from execution traces]
+- CSAVE "T" captures: leader(129) filename-block leader(130) data-block
+  mini-leader(2) EOF-block.  CLOAD round trip through the ROM reader.
+- `CLOADM "name"`: BASIC reads the filename block ($01DA buffer),
+  name match, copies header[13:15] -> DBADR (load address), then the
+  load loop `$B75A`: JSR [$8021] (motor+leader search), JSR $B93E
+  (one block: ORCC #$50, break-check $B925, LDX $7E, sync search
+  $3C, type-> $7C, len-> $7D, payload stored at ,X with read-back
+  compare, checksum) until `TST $7C; BPL` fails (bit 7 set = EOF
+  block), then motor-off and the statement handler EXECs the loaded
+  code (ROM at $B5C6: JSR $0182 into RAM).
+- Filename search skip loop `$B719`: read blocks while type < $80.
+- The data-block exit test at $B917 runs only when the motor-off ANDA
+  leaves Z; the load loop's real exit is the BPL on $7C bit 7.
+- Machine-language loader files: header type $02, load address from
+  the 15-byte filename header; the loader is EXECed on completion.
+
+### Sorcerer Of Claymorgue Castle (1983) .cas: MOUNTED [C]
+- .cas parses with our own parse_blocks: 123 chunks, checksums valid.
+  File 1 = loader "ADVENT": chunks $00/$01/$FF (255-byte M/L loader,
+  header load address $017F); then 120 game-data chunks of type $87.
+- Full 123-chunk synthesis (62 s) and playback: `CLOADM "ADVENT"`
+  loads and EXECs the loader, which prints the Scott Adams title
+  screen ("ADVENTURE INTERNATIONAL PRESENTS / #13: CLAYMORGUE
+  CASTLE", "NOW LOADING") and reads its $87 chunks THROUGH THE ROM
+  READER (the loader JSRs $BD8A itself).
+- Whole-game load: see tools/ section below.

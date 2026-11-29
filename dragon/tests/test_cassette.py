@@ -101,3 +101,56 @@ class TestCloadRoundTrip(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCasMount(unittest.TestCase):
+    """S4 acceptance: a real .cas image mounts through the ROM's own
+    writer and reader.  Slow (~3 min for the full load); run with
+      python3 -m unittest dragon.tests.test_cassette.TestCasMount
+    """
+
+    CAS = os.path.join(os.path.dirname(__file__), "..", "..",
+                       "resources", "Cassette_games",
+                       "Sorcerer Of Claymorgue Castle "
+                       "(1983)(Adventure International UK)[!].cas")
+
+    @classmethod
+    def setUpClass(cls):
+        from dragon.cassette import (parse_blocks,
+                                     blocks_to_events_via_rom)
+        cls.blocks = parse_blocks(open(cls.CAS, "rb").read())
+        # file 1 = loader ADVENT (filename + data + EOF)
+        cls.file1 = []
+        for t, pl in cls.blocks:
+            cls.file1.append((t, pl))
+            if t == 0xFF:
+                break
+        cls.syn = blocks_to_events_via_rom(cls.file1, ROM)
+
+    def test_cas_parses(self):
+        self.assertEqual(len(self.blocks), 123)
+        self.assertEqual(self.file1[0][1][:6], b"ADVENT")
+        self.assertEqual([t for t, _ in self.file1], [0x00, 0x01, 0xFF])
+
+    def test_synthesis_decodes_clean(self):
+        from dragon.cassette import decode_bits, bits_to_bytes
+        bs = bits_to_bytes(decode_bits(
+            zip(self.syn[0], self.syn[1])))
+        from dragon.cassette import parse_blocks
+        self.assertEqual(parse_blocks(bs), self.file1)
+
+    def test_cloadm_advent_runs_loader(self):
+        from dragon.cassette import TapeIn
+        # full-tape variant: loader consumes the $87 chunks through the
+        # ROM reader; bounded frame budget (the full game is ~3 min).
+        from dragon.cassette import blocks_to_events_via_rom
+        syn = blocks_to_events_via_rom(self.blocks[:9], ROM)
+        c = DragonMachine(ROM)
+        c.run_frames(120)
+        tin = TapeIn(syn)
+        tin.attach(c)
+        c.type_line("CLOADM {2}ADVENT{2}\r")
+        c.run_frames(800)
+        scr = c.screen_text()
+        self.assertIn("ADVENTURE INTERNATIONAL", "\n".join(scr))
+        self.assertIn("CLAYMORGUE", "\n".join(scr))
