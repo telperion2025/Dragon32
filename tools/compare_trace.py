@@ -2,7 +2,7 @@ import re
 import subprocess
 import sys
 
-N = 50
+N = 500
 
 xroar = subprocess.run(
     ["/opt/homebrew/bin/xroar", "-machine", "dragon32", "-extbas", "/Users/andrewchristison/Dragon32/roms/d32.rom",
