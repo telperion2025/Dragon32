@@ -21,11 +21,25 @@ import unittest
 from dragon.machine import DragonMachine
 
 HERE = os.path.dirname(__file__)
-GOLDEN = os.path.join(HERE, "golden", "d32_boot_pcs_100k.txt")
+GOLDEN = os.path.join(HERE, "golden", "d32_boot_pcs_100k.txt.z")
 ROM_B64 = os.path.join(HERE, "..", "..", "roms", "d32.rom.b64")
 ROM_MD5 = "3420b96031078a4ef408cad7bf21a33f"
 
 N_GOLDEN = 100000
+GOLDEN_MD5 = "cef8b20ba3903bfd0c7f9ca8aa2edfad"
+
+
+def _load_golden():
+    """The golden stream is stored zlib+base64: the plain-text form
+    is ~500 KB and silently truncates at tooling limits [C lesson],
+    the compressed blob is ~2 KB and round-trips exactly."""
+    import base64
+    import hashlib
+    import zlib
+    with open(GOLDEN) as f:
+        raw = zlib.decompress(base64.b64decode(f.read())).decode()
+    assert hashlib.md5(raw.encode()).hexdigest() == GOLDEN_MD5
+    return raw.split("\n")
 
 
 def _make_machine():
@@ -38,8 +52,7 @@ def _make_machine():
 
 class TestGoldenBoot(unittest.TestCase):
     def test_boot_pc_stream_unchanged(self):
-        with open(GOLDEN) as f:
-            golden = [l.strip() for l in f if l.strip()]
+        golden = _load_golden()
         self.assertEqual(len(golden), N_GOLDEN)
         m = _make_machine()
         for i, expect in enumerate(golden):

@@ -1,10 +1,12 @@
 # S7 — Conformance notes
 
 Stage goal (design spec): XRoar trace comparison, golden boot logs,
-full regression.  Status: **conformance harness + golden boot lock
-in place** (tools/trace_ours.py, tools/compare_trace.py,
-dragon/tests/test_conformance.py + golden/); remaining S7 items
-listed at the bottom.
+Tkinter frontend (`python3 -m ui.tk_frontend`), Monitor window, full
+regression.  Status: **conformance harness + golden boot lock +
+frontend on OUR core in place** (tools/trace_ours.py,
+tools/compare_trace.py, dragon/tests/test_conformance.py +
+golden/, dragon/frontend.py + ui/tk_frontend.py rewritten,
+dragon/tests/test_frontend.py); remaining S7 items at the bottom.
 
 Confidence marks: [C] confirmed against real-ROM execution traces,
 [S] supposition, [TBD] open.
@@ -62,6 +64,46 @@ commit identifiable by bisection.  It costs ~0.2 s to verify.
   identity; a shrinking match length across commits = semantic
   regression.
 
+## The golden log format lesson [C]
+
+The first committed golden file was plain text (~500 KB for 100k
+PCs) and **silently truncated to 64,000 bytes (12,800 PCs) in
+transit** — the file-delivery read limit.  A truncated golden is
+worse than none: the lock "passed" against a short stream.  The
+golden is now stored zlib+base64 (`d32_boot_pcs_100k.txt.z`, ~2 KB,
+round-trips exactly) with the raw-stream md5 pinned inside the
+loader (`GOLDEN_MD5`) so any future truncation or corruption fails
+loudly.
+
+## Frontend on OUR core (S7)
+
+`python3 -m ui.tk_frontend` now drives the from-scratch machine
+layer (DragonMachine + m6809 + VDG framebuffer + real matrix),
+NOT the vendored DragonPy (its GUI remains via `python3 -m
+dragon32`, oracle only).  Layer law:
+
+- `dragon/frontend.py` — all logic, importable headless (the
+  sandbox Python has no tkinter at all, which forced this split):
+  md5-pinned ROM loading (d32 / `--d64` dual-ROM), host-key →
+  Dragon-matrix mapping (letters unshifted [C ROM caps law],
+  shifted-punctuation table, Return/BREAK/arrow keysyms), the
+  60 Hz pacing law (one machine frame per ~17 ms tick [C frame
+  law]), monitor snapshots and hex dumps.
+- `ui/tk_frontend.py` — thin Tk shell: PhotoImage.put bulk-row
+  redraw at 30 Hz, KeyPress/KeyRelease through the matrix,
+  Monitor window (regs + IRQ lines + VDG mode, Pause/Step/
+  Reset, hex peek at an address).  tkinter is imported lazily
+  inside the class/main so the module imports without a display
+  (smoke-tested in-sandbox).
+- `dragon/tests/test_frontend.py` — 14 headless tests: key-map
+  law, matrix pipeline, pacing, monitor, ROM pinning, end-to-end
+  "PRINT 9" typed through the frontend's own key path, and the
+  headless import of the shell module.
+
+The GUI itself could not be run in-sandbox (no display, no
+tkinter); its first live run is on Andrew's Mac, alongside the
+XRoar comparison.
+
 ## Results
 
 - Golden boot stream captured [C]: 100,000 PCs from reset
@@ -73,11 +115,9 @@ commit identifiable by bisection.  It costs ~0.2 s to verify.
 ## Remaining S7 items [TBD]
 
 - Live XRoar run on Andrew's Mac to establish the current match
-  length (sandbox cannot run XRoar).
+  length (sandbox cannot run XRoar), plus the first live run of
+  the rewritten Tk frontend (needs a display; sandbox has none).
 - Full 6551 ACIA serial I/O (current model: TXRDY-only stub [S]).
 - PB1 1-bit audio mixing into the SoundOut WAV path.
 - ALPHA_EXT / SG8 / SG12 / DMA VDG rendering (S3 deferrals).
 - SAM video-contention penalty (flat factor first).
-- Tkinter frontend currently drives the VENDORED DragonPy package
-  (ui/tk_frontend.py); a frontend on dragon/ + a headless
-  "Monitor window" are the last S7 deliverables.
