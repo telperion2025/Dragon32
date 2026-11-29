@@ -106,3 +106,15 @@ class TestPrint9(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestShiftedKeys(unittest.TestCase):
+    """SHIFT+2 = double quote [C, verified against the real ROM echo]."""
+
+    def test_shift2_quote(self):
+        m = make_machine()
+        m.run_frames(BOOT_FRAMES)
+        m.type_line("{2}")
+        m.run_frames(40)
+        screen = m.screen_string()
+        self.assertIn('"', screen)

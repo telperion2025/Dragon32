@@ -265,19 +265,32 @@ class DragonMachine:
     def type_line(self, text, press_frames=3, release_frames=3):
         """Type characters through the real matrix; hold long enough for
         the ROM's change-detect scanner (multi-frame law, Ace lesson).
-        '\\r' maps to ENTER."""
-        for ch in text:
+        '\\r' maps to ENTER; a {...} group types its literal with SHIFT
+        held, e.g. type_line('CSAVE {2}T{2}') -> SHIFT+2 = quotes."""
+        i = 0
+        while i < len(text):
+            ch = text[i]
+            shifted = False
+            if ch == "{":
+                j = text.index("}", i + 1)
+                ch = text[i + 1:j]
+                shifted = True
+                i = j + 1
+            else:
+                i += 1
             if ch == "\r":
                 name = "ENTER"
-            elif ch == " ":
-                name = " "
             else:
                 name = ch.upper()
             pos = KEY_MATRIX.get(name)
             if pos is None:
                 raise ValueError("no matrix key for %r" % ch)
             col, row = pos
+            if shifted:
+                self.keyboard.down(*KEY_MATRIX["SHIFT"])
             self.keyboard.down(col, row)
             self.run_frames(press_frames)
             self.keyboard.up(col, row)
+            if shifted:
+                self.keyboard.up(*KEY_MATRIX["SHIFT"])
             self.run_frames(release_frames)
