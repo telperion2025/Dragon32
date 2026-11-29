@@ -82,3 +82,20 @@ autostart handoff end-to-end [C].
 - A real commercial cart image would be a better acceptance
   candidate than the synthetic one (resource: The Dragon Archive
   cart dumps, unreachable from sandbox — retry from Zeus).
+
+## Dragon 64 ROMs (S6 resource, 2026-11-29)
+
+Both D64 ROM halves are committed (same provenance chain as
+d32.rom: Steve Evans dumps → The Dragon Archive → Abdess/retrobios
+GitHub, bios/Dragon/Dragon/):
+
+- `roms/d64_1.rom.b64` — 16384 bytes, md5 5f0bee59710e55f5880e74890912ed78.
+  The 32K-mode BASIC (d64bas): differs from d32.rom in only 508 of
+  16384 bytes [C], boots in this emulator unchanged (sign-on
+  identical to the D32, ends in OK).
+- `roms/d64_2.rom.b64` — 16384 bytes, md5 fd91edce7be5e7c2d88e46b76956a8aa.
+  The 64K BASIC ("(C) 1983 DRAGON DATA LTD" sign-on).  Not a
+  cold-boot image: it is selected at $8000 via PIA1 PB2 and entered
+  at its own vector [C string evidence; exact entry law TBD S7].
+  Mounted naively at $8000 the machine fills the screen with '@'
+  and derails [C observed].
