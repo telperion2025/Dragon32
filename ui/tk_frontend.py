@@ -1,60 +1,50 @@
-"""Minimal Tkinter frontend for the Dragon 32 emulator."""
+"""Tkinter frontend for the Dragon 32 emulator."""
 
 import queue
 import threading
 import tkinter as tk
-from tkinter import scrolledtext
 
 from dragon32.core.machine import Machine
 from dragon32.Dragon32.config import Dragon32Cfg
-from dragon32.Dragon32.periphery_dragon import Dragon32PeripheryUnittest
+from dragon32.Dragon32.periphery_dragon import Dragon32Periphery
+from dragon32.Dragon32.MC6847 import MC6847_TextModeCanvas
+from dragon32.Dragon32.keyboard_map import add_to_input_queue, inkey_from_tk_event
 
 
 def main():
     cfg = Dragon32Cfg({
-        "verbosity": None,
-        "display_cycle": False,
-        "trace": None,
-        "bus_socket_host": None,
-        "bus_socket_port": None,
-        "ram": None,
-        "rom": None,
-        "max_ops": None,
-        "use_bus": False,
+        "verbosity": None, "display_cycle": False, "trace": None,
+        "bus_socket_host": None, "bus_socket_port": None,
+        "ram": None, "rom": None, "max_ops": None, "use_bus": False,
     })
     user_input_queue = queue.Queue()
-    machine = Machine(cfg, Dragon32PeripheryUnittest, None, user_input_queue)
-    cpu = machine.cpu
-    periphery = machine.periphery
-    periphery.setUp()
-
-    # Boot
-    cpu.test_run(start=cpu.program_counter.value, end=cfg.STARTUP_END_ADDR)
 
     root = tk.Tk()
     root.title("Dragon 32")
 
-    text = scrolledtext.ScrolledText(root, width=40, height=20, font=("Courier", 12))
-    text.pack()
+    canvas_widget = MC6847_TextModeCanvas(root)
+    canvas_widget.canvas.pack()
 
-    entry = tk.Entry(root)
-    entry.pack(fill=tk.X)
+    def display_callback(cpu_cycles, op_address, address, value):
+        canvas_widget.write_byte(cpu_cycles, op_address, address, value)
+        return value
 
-    def send(event=None):
-        line = entry.get()
-        entry.delete(0, tk.END)
-        periphery.add_to_input_queue(line + "\r")
+    machine = Machine(cfg, Dragon32Periphery, display_callback, user_input_queue)
+    cpu = machine.cpu
+    periphery = machine.periphery
 
-    entry.bind("<Return>", send)
+    # Boot
+    cpu.test_run(start=cpu.program_counter.value, end=cfg.STARTUP_END_ADDR)
 
-    def update():
+    def on_key(event):
         try:
-            lines = periphery.output_lines
-            text.delete("1.0", tk.END)
-            text.insert(tk.END, "\n".join(lines))
+            key = inkey_from_tk_event(event)
+            if key is not None:
+                add_to_input_queue(user_input_queue, key)
         except Exception:
             pass
-        root.after(100, update)
+
+    root.bind("<Key>", on_key)
 
     def run_cpu():
         while getattr(cpu, "running", True):
@@ -66,7 +56,6 @@ def main():
     t = threading.Thread(target=run_cpu, daemon=True)
     t.start()
 
-    update()
     root.mainloop()
     cpu.running = False
 

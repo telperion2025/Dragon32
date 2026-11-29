@@ -57,21 +57,22 @@ class Machine:
         except TypeError as err:
             raise TypeError(f"{err} - class: {self.periphery_class.__name__}")
 
-        # Intercept CSAVE/CLOAD commands for round-trip handling.
-        orig_add = self.periphery.add_to_input_queue
+        # Intercept CSAVE/CLOAD commands for round-trip handling (unittest periphery only).
+        if hasattr(self.periphery, "add_to_input_queue"):
+            orig_add = self.periphery.add_to_input_queue
 
-        def wrapped_add(text):
-            low = text.lower()
-            if "csave" in low:
-                self._csave_pending = True
-                orig_add(text)
-            elif "cload" in low:
-                self._cload_pending = True
-                orig_add("\\r")
-            else:
-                orig_add(text)
+            def wrapped_add(text):
+                low = text.lower()
+                if "csave" in low:
+                    self._csave_pending = True
+                    orig_add(text)
+                elif "cload" in low:
+                    self._cload_pending = True
+                    orig_add("\\r")
+                else:
+                    orig_add(text)
 
-        self.periphery.add_to_input_queue = wrapped_add
+            self.periphery.add_to_input_queue = wrapped_add
 
         self.cpu_init_state = self.cpu.get_state()  # Used for hard reset
 #        from dragon32.tests.test_base import print_cpu_state_data
