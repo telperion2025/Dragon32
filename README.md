@@ -2,7 +2,7 @@
 
 From-scratch emulator of the Dragon 32 (Dragon Data Ltd, 1982): MC6809E @ 0.894886 MHz, MC6883 SAM, MC6847 VDG, two MC6821 PIAs, 32 KB DRAM, 16 KB ROM. Python-first, macOS/Linux.
 
-**Architecture note:** the CPU core is our own `m6809/` (ported from the SuperPET Rung E core in Commodore_PET) and the machine layer is our own `dragon/` package. The vendored `dragon32/`, `MC6809/`, `dragonlib/` trees are **DragonPy 0.9.3 by Jens Diemer (GPL v3)**, kept temporarily as a behavioural oracle only; they are scheduled for removal once our machine layer reaches parity.
+**Architecture note:** the CPU core is our own `m6809/` (ported from the SuperPET Rung E core in Commodore_PET) and the machine layer is our own `dragon/` package. The vendored `dragon32/`, `MC6809/`, `dragonlib/` trees are **DragonPy 0.9.3 by Jens Diemer (GPL v3)**, kept temporarily as a behavioural oracle only (see VENDORED-NOTICE.md + LICENSE.GPLv3); they are scheduled for removal once our machine layer reaches parity.
 
 Entry in the Pre-1990 Emulation Campaign. House conventions: spec before code, [C]/[S]/[TBD] confidence marks, headless-testable stdlib core.
 
