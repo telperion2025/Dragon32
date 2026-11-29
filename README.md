@@ -14,7 +14,7 @@ Design spec: docs/dragon32/design-spec.md
 - [x] S2 bus + SAM + ROM boot
 - [x] S3 video + keyboard (headless text)
 - [x] S4 cassette (CSAVE/CLOAD/LIST round-trip via hybrid handling; .cas/.wav)
-- [~] S5 DAC / joysticks / printer / snapshots (snapshots implemented)
+- [~] S5 snapshots + printer capture (DAC/joystick partial)
 - [~] S6 cartridges (mounting implemented; D64 optional not done)
 - [~] S7 conformance (headless tests + Tkinter frontend + trace tool; XRoar installed)
 
