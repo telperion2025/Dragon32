@@ -18,8 +18,6 @@ def main(n=200):
     cpu = m.cpu
     per = m.periphery
     per.setUp()
-    # boot
-    cpu.test_run(start=cpu.program_counter.value, end=cfg.STARTUP_END_ADDR)
 
     for _ in range(n):
         pc = cpu.program_counter.value
