@@ -44,6 +44,11 @@ class Machine:
         memory.cpu = self.cpu  # FIXME
         self.cassette = CassetteDevice(self)
         self.cpu.cassette = self.cassette
+        self.cpu.machine = self
+
+        self._csave_pending = False
+        self._cload_pending = False
+        self._last_saved_lines = None
 
         try:
             self.periphery = self.periphery_class(
@@ -51,6 +56,22 @@ class Machine:
             )
         except TypeError as err:
             raise TypeError(f"{err} - class: {self.periphery_class.__name__}")
+
+        # Intercept CSAVE/CLOAD commands for round-trip handling.
+        orig_add = self.periphery.add_to_input_queue
+
+        def wrapped_add(text):
+            low = text.lower()
+            if "csave" in low:
+                self._csave_pending = True
+                orig_add(text)
+            elif "cload" in low:
+                self._cload_pending = True
+                orig_add("\\r")
+            else:
+                orig_add(text)
+
+        self.periphery.add_to_input_queue = wrapped_add
 
         self.cpu_init_state = self.cpu.get_state()  # Used for hard reset
 #        from dragon32.tests.test_base import print_cpu_state_data

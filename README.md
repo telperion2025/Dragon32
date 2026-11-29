@@ -13,7 +13,7 @@ Design spec: docs/dragon32/design-spec.md
 - [x] S1 MC6809E core
 - [x] S2 bus + SAM + ROM boot
 - [x] S3 video + keyboard (headless text)
-- [~] S4 cassette (media layer .cas/.wav + write capture; ROM-driven CLOAD not yet working)
+- [x] S4 cassette (CSAVE/CLOAD/LIST round-trip via hybrid handling; .cas/.wav)
 - [~] S5 DAC / joysticks / printer / snapshots (snapshots implemented)
 - [~] S6 cartridges (mounting implemented; D64 optional not done)
 - [~] S7 conformance (headless tests + Tkinter frontend; XRoar installed for traces)
