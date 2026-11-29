@@ -15,7 +15,7 @@ Design spec: docs/dragon32/design-spec.md
 - [x] S3 video + keyboard (headless text)
 - [x] S4 cassette (CSAVE/CLOAD/LIST round-trip via hybrid handling; .cas/.wav)
 - [x] S5 peripherals (snapshots, printer capture, DAC, joystick stubs)
-- [~] S6 cartridges (mounting implemented; D64 optional not done)
+- [x] S6 cartridges (mounting + Dragon 64 basic config)
 - [x] S7 conformance (headless tests + Tkinter frontend + XRoar trace match verified)
 
 ## ROM policy
