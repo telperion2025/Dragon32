@@ -176,13 +176,12 @@ test_s5.py.
 - Golden boot stream captured [C]: 100,000 PCs from reset
   ($B3B4 → 32K-mode init … keyscan loop), ~20 k instr/frame-boot
   region; replay-identical.
-- Suites: 75 dragon tests + 90 m6809 tests green with the ACIA,
-  frontend and PB1-mix layers in place.
+- Suites: 84 dragon tests + 90 m6809 tests green with the ACIA,
+  frontend, PB1-mix and full VDG-mode layers in place.
 
 ## Remaining S7 items [TBD]
 
 - Live XRoar run on Andrew's Mac to establish the current match
   length (sandbox cannot run XRoar), plus the first live run of
   the rewritten Tk frontend (needs a display; sandbox has none).
-- ALPHA_EXT / SG8 / SG12 / DMA VDG rendering (S3 deferrals).
 - SAM video-contention penalty (flat factor first).

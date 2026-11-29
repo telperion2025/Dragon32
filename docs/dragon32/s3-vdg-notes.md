@@ -105,9 +105,37 @@ bit 7 in alpha = semigraphics cell (SG4 quadrants [S]).
 
 ## Open items
 
-- ALPHA_EXT, SG8/SG12/24, DMA render: [TBD S7] (currently fill
-  black and return the mode name).
+- ~~ALPHA_EXT, SG8/SG12/24, DMA render~~: implemented in S7 (see
+  "S7 rendering laws" below).
 - Alpha font glyph fidelity and 12-scanline row mapping: [S],
   to be compared against XRoar output in S7.
 - Frame timing remains flat FRAME_CYCLES (59736 = 4× real) [TBD].
 - PPOINT semantics (code + 4*CSS) [TBD, not needed for VDG decode].
+
+
+## S7 rendering laws (implemented)
+
+Cross-referenced against eyalabraham/Dragon32-RPi-Bare-Metal vdg.c
+(the same source that matched our S3 laws exactly) [S]:
+
+- ALPHA_EXT (V=0, PB4=1): bit7=0 cells come from an external
+  character ROM the Dragon 32 does not have, so they render blank
+  [S, TBD vs XRoar]. bit7=1 cells are semigraphics-6: bit6 = C,
+  bits 0-5 = 2x3 luminance grid (4x4-pixel subpixels, bit0 =
+  upper-left, row-major) [S bit order, TBD vs XRoar]. Dragon
+  quirk [C house design spec]: the colour bit shares a data line
+  with semigraphics-enable, so only two foreground colours per
+  set exist: standard-table index 2+C (blue/red), +4 when CSS1
+  (magenta/orange).
+- SG8 (V=2, 2048 B) / SG12 (V=4, 3072 B) / SG24 (V=6, 6144 B):
+  32-byte rows of internal-alpha character codes; buffer row R
+  shows k = 3/2/1 scan lines of the 8x12 cell, starting at
+  (R*k) % 12; a full character needs its code repeated in
+  4/6/12 consecutive rows. Cell decode = the ALPHA_INT law
+  (SG4 quadrants with colour bits 4-6, else glyph + INV).
+  [S datasheet + vdg.c; SAM scan values TBD vs XRoar]
+- DMA (V=7, 6144 B): 256x192, 1 bit/pixel, 32 bytes per line,
+  bit 7 = leftmost, on = buff (CSS1) / green (CSS0) [S].
+- All five modes are white-box tested in
+  dragon/tests/test_vdg.py (TestAlphaExt, TestSgExt, TestDma);
+  the byte laws are [S]-grade until the live XRoar run.

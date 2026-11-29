@@ -154,3 +154,126 @@ class TestRomPmode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAlphaExt(unittest.TestCase):
+    """S7 external-alpha laws [S]."""
+
+    BASE = 0x0400
+
+    def test_mode_names(self):
+        self.assertEqual(vdg.mode_name(6, 0x00), "SG24")
+        self.assertEqual(vdg.mode_name(2, 0x00), "SG8")
+
+    def test_ext_char_blank(self):
+        # Dragon has no external character ROM: bit7=0 cell is black [S]
+        ram = blank_ram()
+        ram[self.BASE] = 0x21  # 'A' code, but no ext ROM -> blank
+        f = vdg.render_alpha_ext(ram, self.BASE, css=False)
+        for x in range(8):
+            for y in range(12):
+                self.assertEqual(f.get(x, y), BLACK, (x, y))
+
+    def test_sg6_two_colours(self):
+        # bit7=1, bit6=C, bits 0-5 = 2x3 grid; Dragon quirk: only
+        # C picks between blue and red [C house spec]
+        ram = blank_ram()
+        ram[self.BASE] = 0x80 | 0x01      # C=0, top-left subpixel
+        ram[self.BASE + 1] = 0x80 | 0x40 | 0x10  # C=1, bottom-left (bit 4)
+        f = vdg.render_alpha_ext(ram, self.BASE, css=False)
+        # subpixels are 4x4: top-left of cell 0 = (0..3, 0..3)
+        self.assertEqual(f.get(0, 0), vdg.BLUE)
+        self.assertEqual(f.get(4, 4), BLACK)   # bit1 unset
+        self.assertEqual(f.get(8 + 0, 8), vdg.RED)   # cell 1 bottom-left
+        # CSS1 set: +4 table shift -> magenta / orange
+        f1 = vdg.render_alpha_ext(ram, self.BASE, css=True)
+        self.assertEqual(f1.get(0, 0), vdg.MAGENTA)
+        self.assertEqual(f1.get(8, 8), vdg.ORANGE)
+
+
+class TestSgExt(unittest.TestCase):
+    """S7 SG8/SG12/SG24 laws [S]: 32-byte rows, k scan lines shown
+    per row, cell decode = internal-alpha law.  Buffers are filled
+    with 0x20 (space) so untouched cells decode black."""
+
+    BASE = 0x0600
+
+    def sg_ram(self, nbytes):
+        ram = blank_ram()
+        for i in range(nbytes):
+            ram[self.BASE + i] = 0x20
+        return ram
+
+    def test_sg8_segments(self):
+        ram = self.sg_ram(2048)
+        # '@' (code 0) has a dot at x=2 in glyph row 0; buffer row 0
+        # shows cell scan lines 0-2, so only line 0 lights up.
+        ram[self.BASE] = 0x00
+        f = vdg.render_sg_ext(ram, self.BASE, css=False, name="SG8")
+        self.assertEqual(f.get(2, 0), GREEN)
+        self.assertEqual(f.get(2, 1), BLACK)   # line 1 -> glyph row 1: no dot at x=2 ('.#.#.')
+        # buffer row 1 shows lines 3-5: untouched (space) -> black
+        self.assertEqual(f.get(2, 3), BLACK)
+
+    def test_sg8_sg4_cell(self):
+        ram = self.sg_ram(2048)
+        # SG4 top-left quadrant covers cell lines 0-5, x 0-3; buffer
+        # row 0 only shows lines 0-2.
+        ram[self.BASE] = 0x80 | (RED << 4) | 0x01
+        f = vdg.render_sg_ext(ram, self.BASE, css=False, name="SG8")
+        self.assertEqual(f.get(0, 0), RED)
+        self.assertEqual(f.get(4, 0), BLACK)
+        self.assertEqual(f.get(0, 6), BLACK)  # buffer row 2 = space
+
+    def test_sg12_segments(self):
+        ram = self.sg_ram(3072)
+        ram[self.BASE] = 0x00  # '@' dot at x=2 in glyph row 0
+        f = vdg.render_sg_ext(ram, self.BASE, css=False, name="SG12")
+        # row 0 shows lines 0-1 (glyph row 0: dot at x=2)
+        self.assertEqual(f.get(2, 0), GREEN)
+        self.assertEqual(f.get(2, 1), BLACK)   # ROWMAP[1] = glyph row 1 ('.#.#.'): no dot at x=2
+        # row 1 shows lines 2-3 (glyph rows 1-2: no dot at x=2)
+        self.assertEqual(f.get(2, 2), BLACK)
+
+    def test_sg24_lines(self):
+        ram = self.sg_ram(6144)
+        ram[self.BASE] = 0x00
+        f = vdg.render_sg_ext(ram, self.BASE, css=False, name="SG24")
+        # row 0 shows cell line 0 only
+        self.assertEqual(f.get(2, 0), GREEN)
+        self.assertEqual(f.get(2, 1), BLACK)
+
+
+class TestDma(unittest.TestCase):
+    """S7 DMA law [S]: 32 B/line, bit 7 = leftmost, buff/green."""
+
+    BASE = 0x0600
+
+    def test_dma_bits(self):
+        ram = blank_ram()
+        ram[self.BASE + 3 * 32] = 0x80  # line 3, leftmost pixel
+        f = vdg.render_dma(ram, self.BASE, css=False)
+        self.assertEqual(f.get(0, 3), GREEN)
+        self.assertEqual(f.get(1, 3), BLACK)
+        f1 = vdg.render_dma(ram, self.BASE, css=True)
+        self.assertEqual(f1.get(0, 3), BUFF)
+
+    def test_render_dispatch(self):
+        # render(machine) routes the new modes; use a light fake
+        class Fake:
+            pass
+
+        ram = blank_ram()
+        ram[0x0600] = 0x80
+        for v, pb, name in ((0, 0x10, "ALPHA_EXT"), (2, 0x00, "SG8"),
+                            (4, 0x00, "SG12"), (6, 0x00, "SG24"),
+                            (7, 0x00, "DMA")):
+            m = Fake()
+            m.ram = ram
+            m.sam = Fake()
+            m.sam.vdg_mode = v
+            m.sam.screen_base = 0x0600
+            m.pia1 = Fake()
+            m.pia1.b_data = pb
+            f, got = vdg.render(m)
+            self.assertEqual(got, name)
