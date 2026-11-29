@@ -30,35 +30,35 @@
 - **Keyboard**: SHIFT+2 = `"` verified against the ROM echo; type_line
   now supports {...} shifted groups.
 
-## Open bug: CSAVE never returns
+## Closed bug: CSAVE never returns (FIXED 2026-11-29)
 
-After the leader, the byte writer $BE12 enters a loop from which it does
-not return: 200,000 consecutive steps with PC never outside $BE00-$BE80,
-sine samples written continuously (58 KB worth in a 700-frame capture vs
-the ~800 bytes a 2-line program should produce).  The block-writing
-driver is therefore never reached a second time and CSAVE never returns
-to OK.
+**Root cause: BITA/BITB in the m6809 core wrote the result back into the
+accumulator.**  BIT is flags-only on the 6809 (like CMP).  In the byte
+writer $BE12, `BITB ,S` (postbyte E4, RR=11 -> S per the DragonPy
+law) ANDed the bit mask B with each pushed data byte — the filename
+block is mostly `$00`, so the mask collapsed to zero on the first test
+and ASLB then never produced the terminating carry: infinite leader.
 
-Suspects, in order:
-1. a branch/flag semantics bug in the core for CMPX #imm16 + BCC / the
-   ,X+ vs ,X++ indexed paths as used by $BE23-$BE33 (static decode of
-   this loop is self-contradictory — decode discipline: verify against
-   the core's own tables, never mental bit-slicing);
-2. the sine-table wrap condition depending on a bus read (what does the
-   real machine return for LDA ,X+ past $BE68?);
-3. our PIA model's read-back of $FF20 bits (the writer never reads, so
-   unlikely).
+Fix: the ALU dispatch in m6809/core.py now treats low=0x5 (BIT) like
+low=0x1 (CMP), flags-only, register unchanged.  Regression tests:
+m6809/tests/test_m6809_core.py `TestBitFlagsOnly` (BITA/BITB imm and
+indexed; Z/V/N law).  Verified: `CSAVE {2}T{2}` now returns to OK —
+the writer exits after 79,407 steps to the block driver at $B994,
+screen shows `CSAVE "T"` / `OK` (tools/trace_csave.py).
 
-Repro: boot, type `10 PRINT 9\r`, `CSAVE {2}T{2}\r`, run 300 frames,
-profile PCs — all inside $BE00-$BE80, $7C-$7F never advance past the
-filename block values (0x00, 0x0F, $01DA).
+Decode lessons recorded:
+- The static "disassembly" that blamed CMPX was wrong twice over:
+  the sine pointer is **Y**, not X (`LDY #$BE44` = 10 8E; `CMPY #$BE68`
+  = 10 8C), and postbyte A0 = ,Y+ not ,X+.  Decode discipline upheld:
+  the core's own postbyte grammar (bit7 complex-mode flag, RR 00=X
+  01=Y 10=U 11=S, mode 4 = ,R, mode 0/1 = ,R+/,R++) matched DragonPy's
+  INDEX_POSTBYTE2STR exactly [C].
+- ASLB was suspected from a bad isolation harness (print-before-step
+  ordering); re-run clean, it was correct.
 
 ## Next rung (S4 exit)
 
-1. Fix the $BE12 loop (dynamic single-step trace from byte start until
-   the non-returning branch; compare against the DragonPy oracle core
-   instruction-for-instruction on the same stream — the oracle's
-   CSAVE completes).
+1. ~~Fix the $BE12 loop~~ DONE (BIT flags-only fix, above).
 2. Decode the bit law precisely, then: CSAVE -> capture -> CLOAD -> LIST
    round trip through the ROM's own routines (mount Sorcerer .cas after).
 3. Wire cassette IN: PIA1 A read returns bit0 = tape input level

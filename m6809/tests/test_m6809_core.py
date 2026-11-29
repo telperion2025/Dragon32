@@ -722,3 +722,60 @@ class TestProgram(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBitFlagsOnly(unittest.TestCase):
+    """BITA/BITB must set flags without writing the accumulator.
+
+    Regression: BIT writing the register destroyed the Dragon ROM's
+    CSAVE bit mask (BITB ,S ANDed the mask with each data byte, mostly
+    $00 in the filename block, leaving the mask at zero forever).
+    """
+
+    def _cpu(self, prog, **regs):
+        bus = Bus()
+        bus.ram[0x100:0x100 + len(prog)] = bytes(prog)
+        c = CPU6809(bus=bus)
+        c.reset()
+        for k, v in regs.items():
+            setattr(c, k, v)
+        c.pc = 0x100
+        return c, bus
+
+    def test_bita_imm_flags_only(self):
+        c, _ = self._cpu([0x85, 0x0F, 0x39], a=0xFF)
+        c.step()
+        self.assertEqual(c.a, 0xFF)          # unchanged
+        self.assertEqual(c.pc, 0x102)
+        self.assertFalse(c.cc & 0x04)        # Z clear: FF & 0F != 0
+
+    def test_bitb_imm_flags_only(self):
+        c, _ = self._cpu([0xC5, 0x0F, 0x39], b=0xFF)
+        c.step()
+        self.assertEqual(c.b, 0xFF)
+        self.assertFalse(c.cc & 0x04)
+
+    def test_bitb_s_flags_only(self):
+        # E5 E4 = BITB ,S (RR=11 -> S per the DragonPy-confirmed law)
+        c, bus = self._cpu([0xE5, 0xE4, 0x39], b=0x01, s=0x200)
+        bus.ram[0x200] = 0xFF
+        c.step()
+        self.assertEqual(c.b, 0x01)
+        self.assertFalse(c.cc & 0x04)
+
+    def test_bita_idx_flags_only(self):
+        # A5 A0 = BITA ,Y+
+        c, bus = self._cpu([0xA5, 0xA0, 0x39], a=0x80, y=0x200)
+        bus.ram[0x200] = 0x80
+        c.step()
+        self.assertEqual(c.a, 0x80)
+        self.assertEqual(c.y, 0x201)
+        self.assertFalse(c.cc & 0x04)
+        self.assertTrue(c.cc & 0x08)         # N set: 80 & 80 = 80
+
+    def test_bit_zero_result_sets_z(self):
+        c, _ = self._cpu([0xC5, 0x00, 0x39], b=0xFF)
+        c.step()
+        self.assertEqual(c.b, 0xFF)
+        self.assertTrue(c.cc & 0x04)
+        self.assertFalse(c.cc & 0x02)        # V cleared by BIT

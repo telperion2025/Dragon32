@@ -804,13 +804,16 @@ class CPU6809:
                0xB: self._add8}
         for col, reg in ((0x80, "a"), (0xC0, "b")):
             for low, fn in alu.items():
-                if low == 0x1:
-                    # CMPA/CMPB: flags only, accumulator unchanged
-                    def hv(v, reg=reg):
-                        self._sub8(getattr(self, reg), v)
+                if low in (0x1, 0x5):
+                    # CMPA/CMPB and BITA/BITB: flags only, accumulator
+                    # unchanged [C, 6809 law; BIT writing the register
+                    # destroyed the Dragon CSAVE mask (BITB ,S), see
+                    # docs/dragon32/s4-cassette-notes.md]
+                    def hv(v, reg=reg, fn=fn):
+                        fn(getattr(self, reg), v)
 
-                    def hm(ea, reg=reg):
-                        self._sub8(getattr(self, reg), self.bus.read(ea))
+                    def hm(ea, reg=reg, fn=fn):
+                        fn(getattr(self, reg), self.bus.read(ea))
                 else:
                     hv = self._mk_alu8(fn, reg)[0]
 
