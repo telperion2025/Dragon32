@@ -175,11 +175,14 @@ ROM 2).  All laws below [C from live traces of the real D64 ROMs]:
 - **Map-1 $C000-$FFDF:** RAM read+write when `addr < len(ram)`
   (the copy loop's write side); $FFE0-$FFFF keep the selected
   ROM's vector mirror in both map types.
-- **ACIA (minimal model) [S]:** registers $FF04-$FF07 exist only
-  when `rom2` is present: reads return TXRDY ($FF05 = $10), all
-  else $00; writes are swallowed (not RAM).  The 32K-mode HDRINI
-  writes LDD #$0A98 to RSCMD during boot [C]; full 6551 serial
-  I/O is S7+.
+- **ACIA (full model, S7):** registers $FF04-$FF07 exist only
+  when `rom2` is present, backed by dragon/acia.py (6551
+  double-buffered TX law, RX host_send + DTR handshake, b7
+  interrupt state — **polled by the ROM's INTWDG, the IRQ pin is
+  NOT wired to the 6809** [S storm law, see s7-conformance-notes]).
+  ROM acceptance: PRNFLG + PRINT#-2 through ZOUTHS.  The 32K-mode
+  HDRINI writes LDD #$0A98 to RSCMD/RSCNT during boot [C]; full
+  serial laws in docs/dragon32/s7-conformance-notes.md.
 - **Snapshot:** `rom2_sha256` is an optional key; loading a
   snapshot that carries it into a machine without ROM 2 raises
   (version stays 1; the key is additive).

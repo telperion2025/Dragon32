@@ -168,6 +168,7 @@ class DragonMachine:
             raise ValueError("Dragon 64 ROM 2 must be 16 KB")
         self.ram = bytearray(ram_size)
         self.cartridge = None  # set before CPU reset touches the bus [S6]
+        self.acia = None  # D64 RS-232 6551, rom2 machines only
         self.cpu = CPU6809(bus=self)
         self.sam = SAM()
         self.pia0 = PIA("PIA0")
@@ -177,6 +178,9 @@ class DragonMachine:
         # PIA1 PB write: VDG control on PB3-PB7 [C]; PB1 1-bit sound, PB2
         # D64 ROM select [C: ROM 2 wins when PB2 is driven low; PB2 is an
         # input (pulled high) while DDRB bit 2 is clear, giving ROM 1]
+        if self.rom2 is not None:
+            from dragon.acia import ACIA6551
+            self.acia = ACIA6551(clock_hz=FRAME_CYCLES * 60)
         self.frames = 0
         self.cpu.reset()
         self._frame_end = self.cpu.cycles + FRAME_CYCLES
@@ -190,9 +194,13 @@ class DragonMachine:
             return self._pia_access(self.pia1, addr - PIA1_BASE, read=True)
         if SAM_BASE <= addr < SAM_BASE + 0x20:
             return 0x00  # SAM regs are write-only; reads unmapped [S]
-        if self.rom2 is not None and 0xFF04 <= addr < 0xFF08:
-            # D64 6551 ACIA, minimal model [S]: TX always ready, no RX
-            return {0xFF05: 0x10}.get(addr, 0x00)
+        if self.acia is not None and 0xFF04 <= addr < 0xFF08:
+            # D64 6551 ACIA at $FF04-$FF07 [C register map]
+            if addr == 0xFF04:
+                return self.acia.read_data()
+            if addr == 0xFF05:
+                return self.acia.read_status()
+            return 0x00  # command/control are write-only [S]
         if addr < ROM_BASE:
             return self.ram[addr] if addr < len(self.ram) else 0x00
         # upper 32K
@@ -251,8 +259,14 @@ class DragonMachine:
         if SAM_BASE <= addr < SAM_BASE + 0x20:
             self.sam.write(addr, value)
             return
-        if self.rom2 is not None and 0xFF04 <= addr < 0xFF08:
-            return  # D64 ACIA registers: writes swallowed [S]
+        if self.acia is not None and 0xFF04 <= addr < 0xFF08:
+            if addr == 0xFF04:
+                self.acia.write_data(value)
+            elif addr == 0xFF06:
+                self.acia.write_command(value)
+            elif addr == 0xFF07:
+                self.acia.write_control(value)
+            return  # ACIA register space is not RAM [S]
         if addr < ROM_BASE:
             if addr < len(self.ram):
                 self.ram[addr] = value
@@ -322,6 +336,8 @@ class DragonMachine:
     def step(self):
         """One instruction; raises FS edges at 60 Hz boundaries."""
         self.cpu.step()
+        if self.acia is not None:
+            self.acia.step(self.cpu.cycles)
         while self.cpu.cycles >= self._frame_end:
             self._frame_end += FRAME_CYCLES
             self.frames += 1

@@ -72,7 +72,10 @@ class TestRomSelect(unittest.TestCase):
         self.assertIs(self.m.selected_rom(), self.m.rom)
 
     def test_acia_registers(self):
-        self.assertEqual(self.m.read(0xFF05), 0x10)  # TXRDY
+        # S7: full 6551 model (dragon/acia.py); TXRDY set at idle,
+        # DCD/DSR read "no carrier/dataset" [S], full driver law in
+        # dragon/tests/test_acia.py
+        self.assertEqual(self.m.read(0xFF05) & 0x10, 0x10)  # TXRDY
         self.m.write(0xFF06, 0x98)  # D64 HDRINI writes the ACIA
         self.assertEqual(self.m.ram[0xFF06], 0x00)  # swallowed, not RAM
 

@@ -72,6 +72,15 @@ def save(machine):
     }
     if machine.rom2 is not None:
         st["rom2_sha256"] = hashlib.sha256(machine.rom2).hexdigest()
+        st["acia"] = {
+            "control": machine.acia.control,
+            "command": machine.acia.command,
+            "rx_byte": machine.acia.rx_byte,
+            "rx_overrun": machine.acia.rx_overrun,
+            "parity_error": machine.acia.parity_error,
+            "framing_error": machine.acia.framing_error,
+            "tx_irq": machine.acia.tx_irq,
+        }
     return st
 
 
@@ -97,6 +106,15 @@ def load(machine, state):
         if state["rom2_sha256"] != digest2:
             raise ValueError("snapshot ROM 2 digest mismatch: snapshot %s, "
                              "machine %s" % (state["rom2_sha256"], digest2))
+        if "acia" in state:
+            acia = state["acia"]
+            machine.acia.control = acia["control"]
+            machine.acia.command = acia["command"]
+            machine.acia.rx_byte = acia["rx_byte"]
+            machine.acia.rx_overrun = acia["rx_overrun"]
+            machine.acia.parity_error = acia["parity_error"]
+            machine.acia.framing_error = acia["framing_error"]
+            machine.acia.tx_irq = acia["tx_irq"]
     ram = base64.b64decode(state["ram"])
     if len(ram) != len(machine.ram):
         raise ValueError("snapshot RAM size %d != machine RAM size %d"

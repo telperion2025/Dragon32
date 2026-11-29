@@ -104,20 +104,55 @@ The GUI itself could not be run in-sandbox (no display, no
 tkinter); its first live run is on Andrew's Mac, alongside the
 XRoar comparison.
 
+## RS-232: the 6551 ACIA (S7)
+
+`dragon/acia.py` (ACIA6551) replaces the S6 TXRDY-only stub; the
+machine mounts it on rom2 (D64) machines at $FF04-$FF07, stepping
+it per instruction.  Register/command/status law per the vendored
+source [C] and the datasheet [S].  **ROM-driven acceptance [C]:**
+in 32K-mode BASIC, `POKE 1023,1` sets PRNFLG ($03FF, ECBOEM.SA)
+which routes the printer through ZOUTHS — `PRINT#-2 "RS232"`
+delivers exactly `RS232\r` into the TX capture, byte for byte
+through the ROM's own poll-then-write driver.
+
+Two laws the storm trace settled [S, both load-bearing]:
+
+- **TX is double-buffered**: status b4 means the HOLDING register
+  is empty.  A written byte occupies it for only a few cycles
+  (holding → shift transfer, HOLD_CYCLES=8 [S]) and then b4 reads
+  1 again while the byte is still shifting; the capture fires at
+  the transfer.  Modelling b4 as "shift register done" (the first
+  attempt) stalls the ROM driver: ZOUTHS never waits a byte-time
+  [C].
+- **The ACIA IRQ pin is NOT wired to the 6809 on the Dragon 64.**
+  INTWDG's "interrupt from 6551?" is a POLL of status b7, not
+  proof of wiring.  Proof by counterfactual: with the pin wired,
+  the TX one-shot (the $0A init command has RTS set) IRQ-storms
+  through the 32K-mode handler ($9D3D, the D32 VSYNC law, which
+  never reads RSSTAT) exactly as it stormed our first build —
+  RTI lands straight back into the interrupt.  The chip's
+  interrupt state stays readable in b7 (level: RX full + DTR;
+  one-shot: TX transfer with RTS set, retired by a status read or
+  a data write [S]).
+
+RX path: `machine.acia.host_send(byte)` delivers a byte to the
+Dragon (RX-full + DTR handshake = the ZINHST law [C]); overrun
+latches until the data register is read [S].  Snapshots carry an
+additive `acia` key next to `rom2_sha256` (version stays 1).
+
 ## Results
 
 - Golden boot stream captured [C]: 100,000 PCs from reset
   ($B3B4 → 32K-mode init … keyscan loop), ~20 k instr/frame-boot
   region; replay-identical.
-- Suites: 51 dragon tests + 90 m6809 tests green with the new
-  lock in place.
+- Suites: 73 dragon tests + 90 m6809 tests green with the ACIA
+  and frontend layers in place.
 
 ## Remaining S7 items [TBD]
 
 - Live XRoar run on Andrew's Mac to establish the current match
   length (sandbox cannot run XRoar), plus the first live run of
   the rewritten Tk frontend (needs a display; sandbox has none).
-- Full 6551 ACIA serial I/O (current model: TXRDY-only stub [S]).
 - PB1 1-bit audio mixing into the SoundOut WAV path.
 - ALPHA_EXT / SG8 / SG12 / DMA VDG rendering (S3 deferrals).
 - SAM video-contention penalty (flat factor first).
