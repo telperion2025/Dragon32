@@ -52,7 +52,7 @@ Framebuffer-first: 6847 mode decode from the SAM-screen window into a host raste
 - **S0 — Curation and reference data**: close the hardware TBDs (PIA bit tables, keyboard matrix, cassette block grammar, ROM md5s, open-bus law, FIRQ/IRQ priorities in ROM use). Deliverables: `resources/dragon32.md`, `docs/dragon32/port-tables.md`.
 - **S1 — MC6809E core**: table-driven core, unit test suite, golden-core lockstep harness. Exit: core passes the chosen 6809 test corpus at the functional level.
 - **S2 — Bus, SAM, DRAM, ROM boot**: bus with full memory map, SAM register block, DRAM flat, real ROM boots to sign-on + READY (`10 PRINT 9` end-to-end test, the house shakedown).
-- **S3 — VDG video + PIA keyboard**: framebuffer render, all 9 modes + Dragon semigraphics-6 restriction, host keymap onto the matrix; first screenshots.
+- **S3 — VDG video + PIA keyboard**: framebuffer render, all 9 modes + Dragon semigraphics-6 restriction, host keymap onto the matrix; first screenshots. **Done**: graphics modes G1C-G6R + internal alpha decoded (dragon/vdg.py, docs/dragon32/s3-vdg-notes.md); ALPHA_EXT/SG8/SG12/DMA rendering deferred to S7 [TBD].
 - **S4 — Cassette**: FSK codec, CAS/WAV containers, ROM-driven CSAVE→CLOAD round-trip through the ROM's own routines (acceptance, Ace/Stage-4 style).
 - **S5 — Peripherals**: 6-bit DAC sound, joystick comparators, Centronics printer port (file capture), state snapshots (versioned, ROM as SHA-256 digest, the QL/Ace snapshot pattern).
 - **S6 — Cartridge + Dragon 64 extension**: CART line, .rom mount, optional D64 (RAM at $8000 bank law [TBD], ACIA).

@@ -294,3 +294,15 @@ class DragonMachine:
             if shifted:
                 self.keyboard.up(*KEY_MATRIX["SHIFT"])
             self.run_frames(release_frames)
+
+    # -- VDG framebuffer (S3) ------------------------------------------
+    def vdg_mode_name(self):
+        """Current VDG mode name [C wiring law, dragon.vdg]."""
+        from dragon import vdg
+        return vdg.mode_name(self.sam.vdg_mode, self.pia1.b_data)
+
+    def framebuffer(self):
+        """Render the current VDG state to a 256x192 palette-index
+        frame (dragon.vdg.Frame) plus mode name."""
+        from dragon import vdg
+        return vdg.render(self)
