@@ -11,7 +11,7 @@ Reference data for the emulator, with house confidence marks: **[C]** confirmed 
 | $C000-$FEFF | Cartridge space / unmapped (open-bus law [TBD]) |
 | $FF00-$FF1F | I/O block (PIA0 $FF00-$FF03, PIA1 $FF20-$FF23; gaps [TBD]) |
 | $FFC0-$FFDF | SAM registers (write-only bit-pairs) |
-| $FFE0-$FFFF | Vectors region [S] unmapped on bare D32 (ROM image itself opens with JMP stubs at its base) |
+| $FFE0-$FFFF | Vector region: reads the ROM MIRROR in both map types [C, verified by ROM boot: $FFFE/$FFFF reads ROM $BFFE/$BFFF = reset $B3B4; IRQ $FFF8 = $010C, FIRQ $BFFA = $0106, NMI $BFFC = $0109 (RAM stubs the ROM fills at boot)] |
 
 **Unexpanded-D32 ROM/RAM alias law [C, 6809.org.uk]:** in SAM map type 1, writes to the upper 32K select ROM and RAM simultaneously, so the ROM byte at that address appears on the bus while RAM is write-selected — net effect: ROM data is copied into RAM by such a write.
 
@@ -23,16 +23,18 @@ Reference data for the emulator, with house confidence marks: **[C]** confirmed 
 
 ## SAM (MC6883 / SN74LS783) registers at $FFC0-$FFDF [C, datasheet law]
 
-Write-only, one register bit per bit-pair (bit0 = clear, bit1 = set), selected by address:
+Write-only, one register bit per bit-pair (even addr = clear, odd addr = set), selected by address:
 
 | Addr | Register | Function |
 |---|---|---|
-| $FFC0/$FFC1 | TY bit | Memory map type 0 / 1 |
-| $FFC6/$FFC7 | S bit | MPU rate: slow (interleaved) / fast |
-| $FFC8-FFCF | F0-F3 bits | VDG memory size |
-| $FFD0-FFD9 | V0-V7 bits | Display offset ($0200 units) |
-| $FFDA-FFDD | M0-M2 bits | VDG mode mirror bits |
-| $FFDE/$FFDF | R0/R1 bits | RAM size |
+| $FFC0-$FFC5 | V0-V2 | VDG mode mirror bits |
+| $FFC6-$FFD3 | F0-F6 | Display offset (screen base = F x $0200) |
+| $FFD4/$FFD5 | P bit | Page bit (D64 upper-32K mapping; unused on D32) |
+| $FFD6-$FFD9 | S0/S1 | MPU rate (interleaved / fast) |
+| $FFDA-$FFDD | R0/R1 | RAM size |
+| $FFDE/$FFDF | TY bit | Memory map type 0 / 1 |
+
+(The 2026-11-28 first draft of this table had the register groups wrong; corrected against the SAM datasheet law and the working decode, then verified by ROM boot: the boot sets F1 -> screen base $0400 and leaves map type 0 until after the RAM test.)
 
 ## PIA0 (MC6821) at $FF00-$FF03 [C, 6809.org.uk]
 

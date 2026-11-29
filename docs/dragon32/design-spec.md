@@ -24,7 +24,7 @@ The Dragon 32 (Dragon Data Ltd, Port Talbot, Wales, 1982): a Tandy Color Compute
   - $C000-$FEFF cartridge / unmapped (open-bus law [TBD], likely floating last-value)
   - $FF00-$FF1F I/O (PIA0 $FF00, PIA1 $FF20; unused slots [TBD])
   - $FFC0-$FFDF SAM registers
-  - $FFE0-$FFFF vectors (unmapped on a bare D32 [S])
+  - $FFE0-$FFFF vector region reads the ROM mirror in both map types [C, verified by ROM boot; reset $B3B4, IRQ $010C / FIRQ $0106 / NMI $0109 are RAM stubs filled by the ROM]
 
 ## 3. CPU core: from-scratch MC6809E
 

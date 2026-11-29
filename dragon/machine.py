@@ -1,0 +1,283 @@
+"""Dragon 32 machine layer: bus, SAM, PIAs, frame scheduler.
+
+Built around the from-scratch m6809 core (ported from the SuperPET
+Rung E core, github.com/telperion2025/Commodore_PET pet6809/).
+
+House confidence marks:
+  [C] confirmed (source in docs/dragon32/port-tables.md + DragonPy oracle)
+  [S] strong supposition
+  [TBD] open
+
+Memory map [C]:
+  $0000-$7FFF  32 KB DRAM
+  $8000-$BFFF  16 KB ROM
+  $FF00-$FF03  PIA0, $FF20-$FF23 PIA1
+  $FFC0-$FFDF  SAM registers (write-only bit-pairs)
+  Reset comes up in SAM map type 0: the ROM is mirrored across the
+  whole upper 32K ($8000-$FFFF) except the PIA/SAM holes, so the
+  $FFFE/$FFFF reset vector reads ROM $BFFE/$BFFF = $B3B4 [C, verified
+  against the ROM image].  Map type 1: $8000-$BFFF ROM, $C000-$FFFF
+  unmapped; the vector region $FFF0-$FFFF keeps its ROM mirror so IRQ
+  vectors stay valid [S, verified empirically by boot].
+
+Frame law [S]: NTSC, 262 lines x 228 cycles = 59736 cycles @ 0.894886
+MHz ~= 60 Hz.  One !FS (vertical sync) falling edge per frame feeds
+PIA0 CB1; the ROM enables its IRQ via $FF03 bit 0 [C].
+"""
+
+from m6809.core import CPU6809
+from dragon.keyboard import Keyboard, KEY_MATRIX
+from dragon.screen import screen_text
+
+FRAME_CYCLES = 262 * 228
+RESET_VECTOR = 0xFFFE
+
+ROM_BASE = 0x8000
+PIA0_BASE = 0xFF00
+PIA1_BASE = 0xFF20
+SAM_BASE = 0xFFC0
+
+
+class SAM:
+    """MC6883 register block at $FFC0-$FFDF [C, datasheet law]:
+    $FFC0/$FFC1 V0, C2/C3 V1, C4/C5 V2   (VDG mode mirror bits)
+    $FFC6-$FFD3  F0-F6                   (display offset, 512-byte pages)
+    $FFD4/D5     P                       (page bit, unused here)
+    $FFD6-$FFD9  S0/S1                   (MPU rate)
+    $FFDA-$FFDD  R0/R1                   (RAM size)
+    $FFDE/$FFDF  TY                      (memory map type)
+    Even address clears the bit, odd sets it.
+    """
+
+    def __init__(self):
+        self.vdg_mode = 0      # V0-V2
+        self.display_offset = 0  # F0-F6
+        self.mpu_rate = 0      # S0-S1
+        self.ram_size = 0      # R0-R1
+        self.map_type = 0      # TY
+
+    def write(self, addr, value):
+        reg = (addr - SAM_BASE) >> 1
+        bit = addr & 1
+        if reg <= 2:
+            self.vdg_mode = (self.vdg_mode & ~(1 << reg)) | (bit << reg)
+        elif reg <= 9:
+            f = reg - 3
+            self.display_offset = (self.display_offset & ~(1 << f)) | (bit << f)
+        elif reg == 0xA:
+            pass  # page bit: unused [S]
+        elif reg in (0xB, 0xC):
+            b = reg - 0xB
+            self.mpu_rate = (self.mpu_rate & ~(1 << b)) | (bit << b)
+        elif reg in (0xD, 0xE):
+            b = reg - 0xD
+            self.ram_size = (self.ram_size & ~(1 << b)) | (bit << b)
+        else:  # reg == 0xF: TY
+            self.map_type = bit
+
+    @property
+    def screen_base(self):
+        return self.display_offset * 0x200
+
+
+class PIA:
+    """Minimal MC6821 [C].  Two sides; per side: data/DDR register
+    selected by control bit 2, C1 edge flag in control bit 7, C1 IRQ
+    enable in control bit 0, edge polarity in control bit 1 (1=rising).
+    The C1 flag clears on a read of the side's data register [C].
+    """
+
+    def __init__(self, name):
+        self.name = name
+        self.a_ctrl = 0
+        self.b_ctrl = 0
+        self.a_data = 0
+        self.b_data = 0
+        self.a_ddr = 0
+        self.b_ddr = 0
+        self.a_c1_flag = False
+        self.b_c1_flag = False
+        # callbacks
+        self.on_a_read = None     # callable -> PA byte (input side)
+        self.on_b_write = None    # callable(PB byte) (output side)
+        self.on_b_a_write = None  # PIA1 PA2-7: 6-bit DAC [TBD S5]
+        self.irq = None           # set by machine when IRQA|IRQB
+
+    def read_ctrl(self, side):
+        flag = self.a_c1_flag if side == "a" else self.b_c1_flag
+        ctrl = self.a_ctrl if side == "a" else self.b_ctrl
+        return (ctrl & 0x3F) | ((0x40 if ctrl & 0x20 else 0)) | (0x80 if flag else 0)
+
+    def read_data(self, side):
+        ctrl = self.a_ctrl if side == "a" else self.b_ctrl
+        if not (ctrl & 0x04):
+            return self.a_ddr if side == "a" else self.b_ddr
+        if side == "a":
+            self.a_c1_flag = False
+            if self.on_a_read:
+                return self.on_a_read() & 0xFF
+            return self.a_data
+        self.b_c1_flag = False
+        return self.b_data
+
+    def write_ctrl(self, side, value):
+        if side == "a":
+            self.a_ctrl = value & 0x3F
+        else:
+            self.b_ctrl = value & 0x3F
+
+    def write_data(self, side, value):
+        ctrl = self.a_ctrl if side == "a" else self.b_ctrl
+        if not (ctrl & 0x04):
+            if side == "a":
+                self.a_ddr = value
+            else:
+                self.b_ddr = value
+            return
+        if side == "a":
+            self.a_data = value
+            if self.on_b_a_write:
+                self.on_b_a_write(value)
+        else:
+            self.b_data = value
+            if self.on_b_write:
+                self.on_b_write(value)
+
+    def c1_edge(self, side, rising=True):
+        ctrl = self.a_ctrl if side == "a" else self.b_ctrl
+        polarity = bool(ctrl & 0x02)
+        if polarity == rising:
+            if side == "a":
+                self.a_c1_flag = True
+            else:
+                self.b_c1_flag = True
+
+    def irq_active(self):
+        a = self.a_c1_flag and (self.a_ctrl & 0x01)
+        b = self.b_c1_flag and (self.b_ctrl & 0x01)
+        return bool(a or b)
+
+
+class DragonMachine:
+    def __init__(self, rom, ram_size=0x8000):
+        if len(rom) != 0x4000:
+            raise ValueError("Dragon 32 ROM must be 16 KB")
+        self.rom = bytes(rom)
+        self.ram = bytearray(ram_size)
+        self.cpu = CPU6809(bus=self)
+        self.sam = SAM()
+        self.pia0 = PIA("PIA0")
+        self.pia1 = PIA("PIA1")
+        self.keyboard = Keyboard()
+        self.pia0.on_a_read = lambda: self.keyboard.rows_for_columns(self.pia0.b_data)
+        # PIA1 PB write: VDG control on PB3-PB7 [C]; PB1 1-bit sound, PB2
+        # D64 ROM select [TBD S5/S6]
+        self.frames = 0
+        self.cpu.reset()
+        self._frame_end = self.cpu.cycles + FRAME_CYCLES
+
+    # ------------------------------------------------------------- bus law
+    def read(self, addr):
+        addr &= 0xFFFF
+        if PIA0_BASE <= addr < PIA0_BASE + 4:
+            return self._pia_access(self.pia0, addr - PIA0_BASE, read=True)
+        if PIA1_BASE <= addr < PIA1_BASE + 4:
+            return self._pia_access(self.pia1, addr - PIA1_BASE, read=True)
+        if SAM_BASE <= addr < SAM_BASE + 0x20:
+            return 0x00  # SAM regs are write-only; reads unmapped [S]
+        if addr < ROM_BASE:
+            return self.ram[addr] if addr < len(self.ram) else 0x00
+        # upper 32K
+        if addr >= 0xFFE0:
+            # vectors keep the ROM mirror in both map types [S]
+            return self.rom[(addr - ROM_BASE) & 0x3FFF]
+        if self.sam.map_type == 0:
+            return self.rom[(addr - ROM_BASE) & 0x3FFF]
+        if addr < 0xC000:
+            return self.rom[addr - ROM_BASE]
+        return 0x00  # unmapped cartridge space [S] (no DOS: DragonPy same law)
+
+    def write(self, addr, value):
+        addr &= 0xFFFF
+        value &= 0xFF
+        if PIA0_BASE <= addr < PIA0_BASE + 4:
+            self._pia_access(self.pia0, addr - PIA0_BASE, value, read=False)
+            return
+        if PIA1_BASE <= addr < PIA1_BASE + 4:
+            self._pia_access(self.pia1, addr - PIA1_BASE, value, read=False)
+            return
+        if SAM_BASE <= addr < SAM_BASE + 0x20:
+            self.sam.write(addr, value)
+            return
+        if addr < ROM_BASE:
+            if addr < len(self.ram):
+                self.ram[addr] = value
+            return
+        if addr >= 0xC000 and self.sam.map_type == 1:
+            # D32 alias law: ROM appears on the bus while RAM is
+            # write-selected; net effect copies ROM into RAM [C].
+            # RAM only covers $0000-$7FFF here, so the write is lost.
+            return
+        # writes into ROM ($8000-$BFFF): ignored [TBD exact alias law]
+
+    def _pia_access(self, pia, offset, value=0, read=False):
+        side = "a" if offset in (0, 1) else "b"
+        reg_ctrl = offset & 1
+        if read:
+            value = pia.read_ctrl(side) if reg_ctrl else pia.read_data(side)
+            self._update_irq()  # a data read may have cleared the C1 flag
+            return value
+        if reg_ctrl:
+            pia.write_ctrl(side, value)
+        else:
+            pia.write_data(side, value)
+        self._update_irq()
+        return None
+
+    def _update_irq(self):
+        self.cpu.irq_line = self.pia0.irq_active() or self.pia1.irq_active()
+
+    # -------------------------------------------------------- frame scheduler
+    def step(self):
+        """One instruction; raises FS edges at 60 Hz boundaries."""
+        self.cpu.step()
+        while self.cpu.cycles >= self._frame_end:
+            self._frame_end += FRAME_CYCLES
+            self.frames += 1
+            # FS falling edge -> PIA0 CB1 (VSYNC) [C]
+            self.pia0.c1_edge("b", rising=False)
+            self._update_irq()
+
+    def run_frames(self, n):
+        for _ in range(n):
+            target = self._frame_end
+            while self.cpu.cycles < target:
+                self.step()
+
+    # ---------------------------------------------------------- text screen
+    def screen_text(self):
+        return screen_text(self.ram, self.sam.screen_base)
+
+    def screen_string(self):
+        return "\n".join(self.screen_text())
+
+    # -------------------------------------------------------------- typing
+    def type_line(self, text, press_frames=3, release_frames=3):
+        """Type characters through the real matrix; hold long enough for
+        the ROM's change-detect scanner (multi-frame law, Ace lesson).
+        '\\r' maps to ENTER."""
+        for ch in text:
+            if ch == "\r":
+                name = "ENTER"
+            elif ch == " ":
+                name = " "
+            else:
+                name = ch.upper()
+            pos = KEY_MATRIX.get(name)
+            if pos is None:
+                raise ValueError("no matrix key for %r" % ch)
+            col, row = pos
+            self.keyboard.down(col, row)
+            self.run_frames(press_frames)
+            self.keyboard.up(col, row)
+            self.run_frames(release_frames)
