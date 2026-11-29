@@ -15,7 +15,7 @@ Design spec: docs/dragon32/design-spec.md
 - [x] S3 video + keyboard (headless text)
 - [ ] S4 cassette
 - [~] S5 DAC / joysticks / printer / snapshots (snapshots implemented)
-- [ ] S6 cartridges (+ optional Dragon 64)
+- [~] S6 cartridges (mounting implemented; D64 optional not done)
 - [ ] S7 conformance + frontend
 
 ## ROM policy
