@@ -181,6 +181,12 @@ class PIA:
         machine = getattr(self.cpu, "machine", None)
         if machine is not None and hasattr(machine, "dac"):
             machine.dac.write((value >> 2) & 0x3F)
+        # Printer strobe on PA1 (bit 1): capture PIA0 PB data byte.
+        if machine is not None and hasattr(machine, "printer") and not (value & 0x02):
+            try:
+                machine.printer.write_byte(self.pia_0_B_data.value)
+            except Exception:
+                pass
         log.debug("write $%02x to 0xff20 -> PIA 1 A side Data reg.", value)
 
     def write_PIA1_A_control(self, cpu_cycles, op_address, address, value):

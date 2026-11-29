@@ -47,8 +47,10 @@ class Machine:
         self.cpu.machine = self
         from dragon32.dac import DAC
         from dragon32.joystick import Joystick
+        from dragon32.printer import PrinterCapture
         self.dac = DAC()
         self.joystick = Joystick()
+        self.printer = PrinterCapture()
 
         self._csave_pending = False
         self._cload_pending = False
