@@ -99,3 +99,44 @@ GitHub, bios/Dragon/Dragon/):
   at its own vector [C string evidence; exact entry law TBD S7].
   Mounted naively at $8000 the machine fills the screen with '@'
   and derails [C observed].
+
+## Dragon 64 banking and entry law [C from the recovered source]
+
+The Microsoft/Eurohard source listing (resources/dragon64-basic-src/,
+upstream github.com/davidlinsley/DragonBasic) settles the D64
+extension completely.  Key files: ECBOEM.SA (hardware init + the
+"DRAGON 64 BASIC DOWNLOADER"), ECBM64.SA (64K-mode BASIC init),
+ECBO64.SA (I/O equates incl. the 6551 ACIA).
+
+- **PB2 ROM-select law [C]:** PIA1 PB2 selects which 16K ROM sits at
+  $8000-$BFFF: PB2 low = ROM 2 (64K BASIC), PB2 high = ROM 1.  By
+  default PB2 is an INPUT ($FF22 DDR PB = $F8: PB0-PB2 inputs [C
+  HDRINI]), so switching ROMs means the DDR/ctrl bit-2 dance seen
+  in the downloader (read P1CRB, select DDR via ctrl bit 2, ORB #4,
+  restore ctrl, drive PB2).
+- **64K-mode entry law [C]:** ROM 1's BOOT64 copies a small loader
+  into the cassette buffer ($1DA); the loader checks FLAG64 ($11A)
+  = $55 and a 16-bit running checksum CSUM64 ($11B), then copies
+  ROM 2 from $8000 to RAM $C000-$FEFF **alternating SAM map types
+  per 16-bit word: map 0 to read the ROM, map 1 to write RAM** —
+  this is the "RAM at $C000" bank law.  The ROM 2 image carries a
+  "64" flag at $BFF0 ($36 $34) and the interrupt vector block at
+  $BFF2 (SWI3/SWI2/FIRQ/IRQ/SWI/NMI/POWRUP).  Cold start entry =
+  RAM $C000, warm start = $C003.  The D64 init also sets SAM F1
+  ($FFC9) and the 64K RAM option M1 ($FFDD) [C].
+- **ACIA law [C]:** the D64's RS-232 is a 6551 ACIA at $FF04-$FF07
+  (RSTXD/RSRXD $FF04, RSSTAT $FF05, RSCMD $FF06, RSCNT $FF07),
+  initialised with LDD #$0A98 → RSCMD (via the $FF06 command and
+  $FF07 control registers).
+- **PIA init law [C, HDRINI]:** PIA0 DDRA = input ($00), DDRB =
+  output ($FF); PIA1 DDRA = $FE (PA0 cassette in, PA1-7 out: DAC +
+  printer strobe), DDRB = $F8 (PB0 !BUSY, PB1, PB2 ROM select
+  inputs); ctrl regs $34 (interrupts off, negative edge, CA2/CB2
+  follow CR bit 3).
+- In 64K BASIC, interrupts (incl. FIRQ) are unmasked just before
+  the sign-on, with the comment "Allow the cartridge to interrupt
+  now" [C ECBM64.SA] — unlike D32 BASIC, whose FIRQ stub stays
+  three zero bytes.
+
+These laws supersede the [TBD] markers for the D64 extension; the
+emulation work itself is scheduled with S7.
