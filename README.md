@@ -16,7 +16,7 @@ Design spec: docs/dragon32/design-spec.md
 - [ ] S4 cassette
 - [~] S5 DAC / joysticks / printer / snapshots (snapshots implemented)
 - [~] S6 cartridges (mounting implemented; D64 optional not done)
-- [~] S7 conformance (headless tests); Tkinter frontend not done
+- [x] S7 conformance (headless tests + Tkinter frontend `python3 -m ui.tk_frontend`)
 
 ## ROM policy
 
