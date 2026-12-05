@@ -105,7 +105,7 @@ class DragonTkFrontend:
         self.pause_btn.configure(text="Resume")
 
     def reset(self):
-        self.m.cpu.reset()
+        self.m.reset()
         self.m.frames = 0
         self.m._frame_end = self.m.cpu.cycles + FRAME_CYCLES
 

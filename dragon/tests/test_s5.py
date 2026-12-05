@@ -191,6 +191,25 @@ class TestSoundUnit(unittest.TestCase):
             self.assertGreater(max(samples) - min(samples), 20000)
 
 
+class TestSoundEdge(unittest.TestCase):
+    """Edge: to_wav with no recorded events -> valid silent WAV [S]."""
+
+    def test_to_wav_silent(self):
+        import tempfile, os
+        from dragon.sound import SoundOut
+        so = SoundOut()
+        path = tempfile.mktemp(suffix=".wav")
+        try:
+            so.to_wav(path)
+            with wave.open(path, "rb") as w:
+                self.assertEqual(w.getnchannels(), 1)
+                self.assertEqual(w.getframerate(), 44100)
+                self.assertEqual(w.getnframes(), 0)
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+
+
 class TestRomPeripherals(unittest.TestCase):
     """One boot: SOUND 1,1 DAC pattern, JOYSTK pots, PRINT#-2 capture."""
 

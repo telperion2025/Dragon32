@@ -113,7 +113,14 @@ class SoundOut:
         streams = [self.times, self.pb_times, self.ctrl_times]
         firsts = [s[0] for s in streams if s]
         if not firsts:
-            raise ValueError("no sound events recorded")
+            # edge [S]: no events at all -> a valid silent WAV, not a
+            # crash (user saving before any sound was recorded)
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(sample_rate)
+                w.writeframes(b"")
+            return
         t0 = min(firsts) if t0 is None else t0
         lasts = [s[-1] for s in streams if s]
         t1 = max(lasts) if t1 is None else t1

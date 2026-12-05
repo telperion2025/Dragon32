@@ -177,6 +177,14 @@ class PIA:
         b = self.b_c1_flag and (self.b_ctrl & 0x01)
         return bool(a or b)
 
+    def reset(self):
+        """Hardware RESET line law [C MC6821]: all registers cleared
+        (ctrl -> 0, DDR select -> DDR, data = 0, C1 flags dropped)."""
+        self.a_ctrl = self.b_ctrl = 0
+        self.a_data = self.b_data = 0
+        self.a_ddr = self.b_ddr = 0
+        self.a_c1_flag = self.b_c1_flag = False
+
 
 class DragonMachine:
     def __init__(self, rom, ram_size=0x8000, rom2=None):
@@ -364,6 +372,14 @@ class DragonMachine:
             # FS falling edge -> PIA0 CB1 (VSYNC) [C]
             self.pia0.c1_edge("b", rising=False)
             self._update_irq()
+
+    def reset(self):
+        """Machine reset [C]: the RESET line resets the CPU AND both
+        MC6821 PIAs; RAM content survives (warm start), SAM latches
+        survive [S] (the SAM has no reset input)."""
+        self.cpu.reset()
+        self.pia0.reset()
+        self.pia1.reset()
 
     def run_frames(self, n):
         for _ in range(n):

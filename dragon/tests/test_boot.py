@@ -120,6 +120,31 @@ class TestShiftedKeys(unittest.TestCase):
         self.assertIn('"', screen)
 
 
+class TestMachineReset(unittest.TestCase):
+    """The RESET line resets the CPU AND both PIAs [C MC6821];
+    RAM survives (warm start), so the re-boot goes straight to OK."""
+
+    def test_reset_clears_pias_warm_boots(self):
+        import random
+        m = make_machine()
+        m.run_frames(BOOT_FRAMES)
+        self.assertIn("DRAGON DATA", m.screen_string())
+        # adversarial PIA storm: random ctrl/data writes for 300 frames
+        rng = random.Random(42)
+        for _ in range(300):
+            for _ in range(rng.randrange(1, 5)):
+                m.write(0xFF00 + rng.randrange(4), rng.randrange(256))
+            m.run_frames(1)
+        self.assertNotEqual((m.pia0.a_ctrl, m.pia0.b_ddr), (0, 0xFF))
+        m.reset()
+        self.assertEqual((m.pia0.a_ctrl, m.pia0.b_ctrl), (0, 0))
+        self.assertEqual((m.pia1.a_ctrl, m.pia1.b_ctrl), (0, 0))
+        self.assertEqual((m.pia0.a_ddr, m.pia0.b_ddr), (0, 0))
+        m.run_frames(BOOT_FRAMES)
+        screen = m.screen_string()
+        self.assertIn("OK", screen)          # warm start reaches OK
+
+
 class TestTypeLineShiftChars(unittest.TestCase):
     """Traced Dragon shift law [C, echo probe through the real ROM]:
     SHIFT+1..9 = ! " # $ % & ' ( ); SHIFT+, . - ; : / = < > = + * ?."""
