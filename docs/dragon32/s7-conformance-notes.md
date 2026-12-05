@@ -176,12 +176,24 @@ test_s5.py.
 - Golden boot stream captured [C]: 100,000 PCs from reset
   ($B3B4 → 32K-mode init … keyscan loop), ~20 k instr/frame-boot
   region; replay-identical.
+- **SAM video-contention flat factor done [S]**: the SAM display
+  interleave gives the 6809 e = T/4 during display fetches
+  (0.894886 MHz), so a 60 Hz frame now budgets 262×228/4 = 14934
+  e-cycles instead of the full 59736 T (the old law ran the CPU 4×
+  fast per frame with FS edges at 15 Hz).  Consequences: the
+  frontend's one-frame-per-17ms tick is now genuinely real-time;
+  the golden 100k-PC boot stream is unchanged (VSYNC IRQ not yet
+  enabled that early); the SOUND step-gap test now also admits one
+  ~1370-cycle gap where the VSYNC handler lands inside a step, as
+  on real hardware; ACIA clock_hz = FRAME_CYCLES*60 now evaluates
+  to the true 0.89 MHz e-clock.  Per-mode exactness stays [TBD]
+  for the live XRoar comparison.
 - Suites: 84 dragon tests + 90 m6809 tests green with the ACIA,
-  frontend, PB1-mix and full VDG-mode layers in place.
+  frontend, PB1-mix, full VDG-mode and SAM-contention layers in
+  place.
 
 ## Remaining S7 items [TBD]
 
 - Live XRoar run on Andrew's Mac to establish the current match
   length (sandbox cannot run XRoar), plus the first live run of
   the rewritten Tk frontend (needs a display; sandbox has none).
-- SAM video-contention penalty (flat factor first).

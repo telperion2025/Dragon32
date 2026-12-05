@@ -215,8 +215,13 @@ class TestRomPeripherals(unittest.TestCase):
         self.assertEqual(vals[:8], [31, 63, 31, 0, 31, 63, 31, 0])
         gaps = {t1 - t0 for t0, t1 in zip(so.times[n0:n0 + 8],
                                           so.times[n0 + 1:n0 + 9])}
+        # [C] loop body = ~1296 cycles; with true 60 Hz frames (S7 SAM
+        # contention law) a VSYNC IRQ handler can land inside one step
+        # and add its ~74 cycles there, exactly as on real hardware.
+        plain = [g for g in gaps if abs(g - 1296) <= 40]
+        self.assertTrue(plain, gaps)
         for g in gaps:
-            self.assertAlmostEqual(g, 1296, delta=40)
+            self.assertTrue(abs(g - 1296) <= 40 or 1296 < g < 1296 + 200, g)
 
         # --- JOYSTK: PRINT returns the pot values [C]
         m.type_line("PRINT JOYSTK{8}0{9};JOYSTK{8}1{9};"

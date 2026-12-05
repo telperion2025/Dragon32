@@ -109,7 +109,12 @@ bit 7 in alpha = semigraphics cell (SG4 quadrants [S]).
   "S7 rendering laws" below).
 - Alpha font glyph fidelity and 12-scanline row mapping: [S],
   to be compared against XRoar output in S7.
-- Frame timing remains flat FRAME_CYCLES (59736 = 4× real) [TBD].
+- ~~Frame timing remains flat FRAME_CYCLES (59736 = 4× real)~~:
+  fixed in S7 — the SAM interleave flat factor is now modelled
+  (dragon/machine.py): a real 60 Hz frame = 262×228 T of which the
+  CPU gets e = T/4, so FRAME_CYCLES = 59736 // 4 = 14934 e-cycles.
+  Per-mode exactness (graphics modes stealing differently, blanking
+  credit) stays [TBD] for the live XRoar run.
 - PPOINT semantics (code + 4*CSS) [TBD, not needed for VDG decode].
 
 

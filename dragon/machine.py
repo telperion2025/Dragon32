@@ -29,7 +29,16 @@ from m6809.core import CPU6809
 from dragon.keyboard import Keyboard, KEY_MATRIX
 from dragon.screen import screen_text
 
-FRAME_CYCLES = 262 * 228
+# SAM display interleave, flat factor [S]: the SAM fetches display
+# bytes in 3 of every 4 T slots and hands the CPU the 4th, so the
+# 6809 e-clock = T/4 = 0.894886 MHz during display.  Our core counts
+# e-cycles, so a real 60 Hz frame (262 lines x 228 T = 59736 T)
+# holds 59736 // 4 = 14934 e-cycles.  Before S7 the frame budget was
+# the full T count, running the CPU 4x fast per frame with FS edges
+# at 15 Hz; per-mode exactness (graphics modes stealing differently,
+# blanking-line credit) is deferred to the live XRoar comparison.
+FRAME_T = 262 * 228
+FRAME_CYCLES = FRAME_T // 4
 RESET_VECTOR = 0xFFFE
 
 ROM_BASE = 0x8000
