@@ -207,7 +207,27 @@ test_s5.py.
   coverage clean: random-opcode trials zero crashes, SAM register
   fuzz, snapshot+step determinism, ACIA register fuzz, VDG edge
   render, frame bookkeeping exact (10 frames = 149342 e-cycles).
-- Suites: 83 dragon tests + 94 m6809 tests green with the ACIA,
+- **S7 fuzz round 2 (2026-12-05) done**: two edge-hardening fixes.
+  (1) **Machine reset law [C MC6821]**: the RESET line resets the
+  CPU AND both PIAs; `DragonMachine.reset()` added (ctrl/DDR/data
+  regs + C1 flags cleared), the GUI Reset button rewired from
+  `cpu.reset()` to it.  RAM survives (warm start: the re-boot goes
+  straight to OK, no sign-on — verified on the real ROM), SAM
+  latches survive [S] (no reset input).  Locked by
+  TestMachineReset (300-frame random PIA storm, then reset, then
+  warm boot).  (2) `SoundOut.to_wav` with no recorded events now
+  writes a valid silent WAV instead of raising (user saving before
+  any sound); locked by TestSoundEdge.  Verified clean, no fixes
+  needed: cassette codec edge sweep (empty/tiny/malformed inputs,
+  50 random block round-trips), TapeIn pathological event streams,
+  D64 map-1 boundary fuzz (16 edge addresses x map type x 64K
+  option x PB2 ROM select + 2000-address random sweep, zero
+  crashes, vector region always ROM), interrupt-storm fuzz (NMI,
+  VSYNC IRQ while typing, 200 CART FIRQ assert/release cycles —
+  survives and stays deterministic; the FIRQ derail into RAM is
+  the faithful zero-stub law), snapshot determinism, keyboard
+  full-matrix ghosting.
+- Suites: 85 dragon tests + 94 m6809 tests green with the ACIA,
   frontend, PB1-mix, full VDG-mode, SAM-contention and fuzz-harden
   layers in place (1 sandbox error: TestCasMount needs the binary
   .cas, not connector-transportable; green on Andrew's Mac).
