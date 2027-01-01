@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S4 cassette acceptance: CSAVE capture decodes to verified blocks.
 
 Slow (the ROM-driven leader makes the full run ~2 min); run with

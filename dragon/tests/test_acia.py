@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: Dragon 64 RS-232 — MOS 6551 ACIA tests.
 
 White-box register/timing/IRQ law tests, plus a real-ROM acceptance:

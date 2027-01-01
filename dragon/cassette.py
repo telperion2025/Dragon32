@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 cassette layer (S4): DAC capture, bit law, block container.
 
 All laws extracted empirically from the real ROM's own tape routines

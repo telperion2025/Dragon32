@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Trace-driven 6809 ROM disassembler [C technique, S4 law].
 
 Never hand-decode: drive the from-scratch m6809 core on a bare ROM bus

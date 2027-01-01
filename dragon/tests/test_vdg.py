@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S3 VDG tests.
 
 Unit tests are pure (packing laws from real-ROM PSET traces [C]).

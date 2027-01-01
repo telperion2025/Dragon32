@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: frontend support layer tests (headless, no tkinter).
 
 Covers dragon/frontend.py — the logic the Tkinter shell uses — plus

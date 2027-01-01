@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: conformance and regression locks.
 
 Golden boot log: the first 100,000 instruction PCs of a cold D32

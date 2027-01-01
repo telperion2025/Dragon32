@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 keyboard matrix law [C].
 
 Oracle: DragonPy keyboard_map.py (matches the Dragon32Keyboard4.JPG

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 64 RS-232: MOS 6551 ACIA at $FF04-$FF07.
 
 House confidence marks:

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: frontend support layer for OUR dragon/ machine (no tkinter).
 
 Everything the Tkinter frontend needs that is testable headless:

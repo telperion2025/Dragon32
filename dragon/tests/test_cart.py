@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S6 cartridge tests.
 
 Unit tests check the mount/size/signature laws.  ROM acceptance

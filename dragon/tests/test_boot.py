@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 machine acceptance tests: real ROM boot + PRINT 9.
 
 The whole chain is ours: m6809 core (ported from the SuperPET Rung E

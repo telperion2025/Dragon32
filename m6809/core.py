@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Motorola MC6809 CPU core (bus-agnostic).
 
 From-scratch implementation, written for the SuperPET Rung E (MMU +

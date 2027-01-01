@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Render the current Dragon 32 screen to a PNG.
 
 Demo of the S3 VDG framebuffer (dragon/vdg.py).  Boots the machine,

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S6: Dragon 32 cartridge support.
 
 Cartridge law [C, real-ROM boot trace + ROM disassembly]:

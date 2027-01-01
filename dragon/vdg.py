@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 VDG (MC6847) framebuffer decode.
 
 House confidence marks:

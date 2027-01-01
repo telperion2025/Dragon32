@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 screen text decode [C].
 
 VDG alpha mode via SAM display offset F (7 bits at $FFC6-$FFD3, even
