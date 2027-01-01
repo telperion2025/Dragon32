@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dragon 32 machine layer: bus, SAM, PIAs, frame scheduler.
 
 Built around the from-scratch m6809 core (ported from the SuperPET

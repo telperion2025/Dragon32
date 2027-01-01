@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: XRoar conformance cross-check, portable.
 
 Compares the PC stream of a real XRoar run against OUR from-scratch

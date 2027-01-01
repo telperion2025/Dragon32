@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """CLOAD round trip: play a captured CSAVE stream back through the
 ROM's own read routines and LIST the result."""
 import base64, sys, os

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5 demo: capture ROM SOUND output to a WAV file.
 
 Boots the machine, types SOUND statements, captures the 6-bit DAC

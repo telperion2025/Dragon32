@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S6/D64: Dragon 64 second ROM + 64K BASIC acceptance tests.
 
 Laws under test [C from vendored Dragon 64 BASIC source + ECBOEM]:

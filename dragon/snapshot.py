@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5: versioned machine state snapshots.
 
 State is a plain JSON-serialisable dict (RAM/ROM bytes in base64)

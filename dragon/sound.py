@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5/S7: 6-bit DAC sound capture + PB1 1-bit mix and WAV synthesis.
 
 Laws [C, real-ROM probes, docs/dragon32/s5-peripherals-notes.md]:

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Tkinter frontend for OUR dragon/ Dragon 32 emulator (S7).
 
 `python3 -m ui.tk_frontend` (the design-spec S7 entry point).

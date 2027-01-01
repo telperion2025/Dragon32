@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5: Centronics printer capture.
 
 Dragon printer law [C, real-ROM PRINT#-2 traces]:

@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """Dynamic trace of the CSAVE tape-write path.
 
 Repro: boot, type a line, CSAVE "T", then single-step and log everything

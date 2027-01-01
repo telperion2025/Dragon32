@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S7: headless instruction tracer for OUR from-scratch core.
 
 Prints one line per executed instruction in the same format as the

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S4 demo: mount a .cas image and load it through the ROM's own
 tape routines (synthesis via the ROM writer, playback via the ROM
 reader).  Default target: Sorcerer Of Claymorgue Castle.

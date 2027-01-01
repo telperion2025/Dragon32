@@ -23,3 +23,9 @@ Design spec: docs/dragon32/design-spec.md
 ## ROM policy
 
 ROM and cassette/disk images committed to this repo are used purely for development (boot, regression and acceptance testing) and are presumed to be abandonware. Rights-holders who object may open an issue and the image will be removed promptly.
+
+## Licence
+
+Andrew Christison's own work, in `m6809/`, `dragon/`, `ui/`, `tools/` and `docs/`, is Copyright (c) 2026 Andrew Christison, under the MIT licence: see [LICENSE](LICENSE).
+
+`dragon32/`, `MC6809/`, `dragonlib/` and some of `tests/` are a copy of DragonPy by Jens Diemer and others, under the GNU GPL, version 3 or later: see [VENDORED-NOTICE.md](VENDORED-NOTICE.md) and [LICENSE.GPLv3](LICENSE.GPLv3). The Dragon ROM, the BASIC source in `resources/dragon64-basic-src/`, and the games and manual in `resources/` belong to their owners and are under neither licence.

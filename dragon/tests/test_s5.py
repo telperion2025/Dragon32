@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5 peripheral tests.
 
 Unit tests are synthetic (hook laws).  The ROM acceptance tests

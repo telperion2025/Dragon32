@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S6 demo: mount a cartridge and boot the real ROM.
 
 With a real .rom image:

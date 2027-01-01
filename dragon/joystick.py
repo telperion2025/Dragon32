@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Andrew Christison. MIT licence, see LICENSE.
 """S5: Dragon 32 joystick / paddle pots via the DAC-comparator loop.
 
 Mechanism [C, real-ROM JOYSTK traces, docs/dragon32/s5-peripherals-notes.md]:
